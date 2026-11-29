@@ -6,4 +6,8 @@ public final class ZomboidFileSystem {
     public String getCacheDir() {
         return null;
     }
+
+    public synchronized String getString(String str) {
+        return str;
+    }
 }

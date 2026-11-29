@@ -1,0 +1,13 @@
+package zombie.core.skinnedmodel.visual;
+
+public class HumanVisual {
+    protected String skinTextureName;
+
+    public boolean isSkeleton() {
+        return false;
+    }
+
+    public int getSkinTextureIndex() {
+        return 0;
+    }
+}

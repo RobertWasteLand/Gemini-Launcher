@@ -180,7 +180,14 @@ fn GL_Test_Particles_Addon() {
     assert!(addon.required && addon.default);
     assert_eq!(addon.label, "Particles");
     let ids: Vec<&str> = GL_Addons.iter().map(|a| a.id).collect();
-    assert_eq!(ids, ["GL_Core", "GM_Environment", "GM_Particles"]);
+    assert_eq!(ids, ["GL_Core", "GM_Environment", "GM_Particles", "GM_Races"]);
+}
+
+#[test]
+fn GL_Test_Races_Addon() {
+    let addon = GL_Addon_Find("GM_Races").expect("races addon");
+    assert!(addon.required && addon.default);
+    assert_eq!(addon.label, "Races");
 }
 
 #[test]

@@ -1,5 +1,8 @@
 package GL_Java.GM_Particles;
 
+import java.lang.invoke.MethodHandle;
+import java.lang.invoke.MethodHandles;
+import java.lang.invoke.MethodType;
 import zombie.characters.IsoGameCharacter;
 import zombie.core.skinnedmodel.animation.AnimationPlayer;
 import zombie.core.skinnedmodel.model.Model;
@@ -21,6 +24,10 @@ final class GM_Particles_Point {
     private static final String[] GM_Bones = {null, "Bip01_Head", "Bip01_L_Hand", "Bip01_R_Hand", "Bip01_R_Hand"};
     private static final Vector3 GM_Pos = new Vector3();
     private static final Vector3 GM_Dir = new Vector3();
+    private static final Vector3 GM_Live = new Vector3();
+    private static final float[] GM_Drawn = new float[3];
+    private static MethodHandle GM_Races_Drawn;
+    private static boolean GM_Races_Looked;
 
     private GM_Particles_Point() {
     }
@@ -82,7 +89,14 @@ final class GM_Particles_Point {
         if (index < 0) {
             return false;
         }
-        Model.boneToWorldCoords(character, index, GM_Pos);
+        if (GM_Drawn_At(player, index)) {
+            GM_Pos.x = GM_Drawn[0];
+            GM_Pos.y = GM_Drawn[1];
+            GM_Pos.z = GM_Drawn[2];
+            Model.vectorToWorldCoords(character, GM_Pos);
+        } else {
+            Model.boneToWorldCoords(character, index, GM_Pos);
+        }
         out[0] = GM_Pos.x;
         out[1] = GM_Pos.y;
         out[2] = GM_Pos.z;
@@ -99,6 +113,22 @@ final class GM_Particles_Point {
             return false;
         }
         hand.getAttachmentWorldPosition(muzzle, GM_Pos, GM_Dir);
+        IsoGameCharacter character = (IsoGameCharacter) thing;
+        AnimationPlayer player = character.hasAnimationPlayer() ? character.getAnimationPlayer() : null;
+        int prop = player != null && player.isReady() ? player.getSkinningBoneIndex("Bip01_Prop1", -1) : -1;
+        if (prop >= 0 && GM_Drawn_At(player, prop)) {
+            Model.boneToWorldCoords(character, prop, GM_Live);
+            GM_Pos.x -= GM_Live.x;
+            GM_Pos.y -= GM_Live.y;
+            GM_Pos.z -= GM_Live.z;
+            GM_Live.x = GM_Drawn[0];
+            GM_Live.y = GM_Drawn[1];
+            GM_Live.z = GM_Drawn[2];
+            Model.vectorToWorldCoords(character, GM_Live);
+            GM_Pos.x += GM_Live.x;
+            GM_Pos.y += GM_Live.y;
+            GM_Pos.z += GM_Live.z;
+        }
         out[0] = GM_Pos.x;
         out[1] = GM_Pos.y;
         out[2] = GM_Pos.z;
@@ -108,5 +138,24 @@ final class GM_Particles_Point {
             out[4] = GM_Dir.y / length;
         }
         return true;
+    }
+
+    private static boolean GM_Drawn_At(Object player, int bone) {
+        if (!GM_Races_Looked) {
+            GM_Races_Looked = true;
+            try {
+                GM_Races_Drawn = MethodHandles.publicLookup().findStatic(Class.forName("GL_Java.GM_Races.GM_Races"), "GM_Drawn_Bone", MethodType.methodType(boolean.class, Object.class, int.class, float[].class));
+            } catch (Throwable t) {
+                GM_Races_Drawn = null;
+            }
+        }
+        if (GM_Races_Drawn == null) {
+            return false;
+        }
+        try {
+            return (boolean) GM_Races_Drawn.invokeExact(player, bone, GM_Drawn);
+        } catch (Throwable t) {
+            return false;
+        }
     }
 }
