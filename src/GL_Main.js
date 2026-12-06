@@ -105,31 +105,14 @@ function GL_Group_Make(name, className) {
   return group;
 }
 
-function GL_Addon_Row(addon) {
-  const row = document.createElement("label");
-  row.className = "GL_Option";
-  const box = document.createElement("input");
-  box.type = "checkbox";
-  box.checked = addon.enabled;
-  box.addEventListener("change", () => GL_Option_Save(addon.id, box.checked ? "true" : "false", box));
-  row.append(box, GL_Option_Text(addon));
-  return row;
-}
-
 function GL_Addons_Render(list, addons, extras) {
   const divider = document.createElement("hr");
   divider.className = "GL_Divider";
   const heading = document.createElement("h2");
   heading.textContent = "Addons";
   list.append(divider, heading);
-  if (!addons.length) {
-    const empty = document.createElement("p");
-    empty.className = "GL_Empty";
-    empty.textContent = "No addons yet.";
-    list.append(empty);
-  }
   for (const addon of addons) {
-    list.append(GL_Addon_Row(addon));
+    list.append(GL_Option_Toggle({ ...addon, value: String(addon.enabled) }));
   }
   for (const extra of extras) {
     list.append(GL_Option_Toggle(extra));
@@ -139,12 +122,6 @@ function GL_Addons_Render(list, addons, extras) {
 function GL_Options_Render(status) {
   const list = GL_Element_Get("GL_Options_List");
   list.replaceChildren();
-  if (!status.options.length) {
-    const empty = document.createElement("p");
-    empty.className = "GL_Empty";
-    empty.textContent = "No options yet.";
-    list.append(empty);
-  }
   for (const option of status.options) {
     if (!GL_Placed_Options.includes(option.id)) {
       list.append(option.kind === "choice" ? GL_Option_Choice(option) : GL_Option_Toggle(option));

@@ -19,7 +19,7 @@ mod GL_Vdf;
 mod GL_Tests;
 
 use std::path::PathBuf;
-use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
+use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, Mutex};
 use std::time::{SystemTime, UNIX_EPOCH};
 
@@ -38,7 +38,7 @@ const GL_Window_Main: &str = "GL_Main";
 pub struct GL_State {
     settings_path: PathBuf,
     settings: Mutex<GL_Settings>,
-    memory_total: AtomicU64,
+    memory_total: u64,
     pub busy: AtomicBool,
     pub updating: AtomicBool,
     pub update_text: Mutex<Option<String>>,
@@ -51,19 +51,13 @@ pub struct GL_State {
 }
 
 #[derive(Serialize)]
-struct GL_Choice_View {
-    value: String,
-    label: String,
-}
-
-#[derive(Serialize)]
 #[serde(rename_all = "camelCase")]
 struct GL_Option_View {
     id: &'static str,
     label: &'static str,
     kind: &'static str,
     value: String,
-    choices: Vec<GL_Choice_View>,
+    choices: Vec<GL_Options::GL_Choice>,
     author: Option<&'static str>,
 }
 
@@ -119,7 +113,7 @@ fn GL_Settings_Snapshot(state: &GL_State) -> GL_Settings {
 fn GL_Status_Build(app: &AppHandle) -> GL_Status {
     let state = app.state::<GL_State>();
     let s = GL_Settings_Snapshot(&state);
-    let total = state.memory_total.load(Ordering::SeqCst);
+    let total = state.memory_total;
     GL_Status {
         steam_found: GL_Steam::GL_Steam_Find().is_some(),
         game_dir: GL_Game_Dir(&s).map(|p| p.display().to_string()),
@@ -138,10 +132,7 @@ fn GL_Status_Build(app: &AppHandle) -> GL_Status {
                     GL_Option_Kind::Choice => "choice",
                 },
                 value: GL_Options::GL_Option_Value(&s, o, total),
-                choices: GL_Options::GL_Option_Choices(o, total)
-                    .into_iter()
-                    .map(|c| GL_Choice_View { value: c.value, label: c.label })
-                    .collect(),
+                choices: GL_Options::GL_Option_Choices(o, total),
                 author: o.author,
             })
             .collect(),
@@ -219,12 +210,12 @@ async fn GL_Option_Set(app: AppHandle, id: String, value: String) -> Result<GL_S
         }
     } else {
         let option = GL_Options::GL_Option_Find(&id).ok_or_else(|| format!("Unknown option: {id}"))?;
-        let total = app.state::<GL_State>().memory_total.load(Ordering::SeqCst);
+        let total = app.state::<GL_State>().memory_total;
         if !GL_Options::GL_Option_Valid(option, &value, total) {
             return Err(format!("{} can't be set to {value}.", option.label));
         }
     }
-    let environment = GL_Features::GL_Feature_Find(&id).is_some() || id == GL_Features::GL_Features_Addon;
+    let environment = GL_Features::GL_Feature_Find(&id).is_some();
     let fixes = (id == GL_Options::GL_Option_Fixes || id == GL_Options::GL_Option_Patches) && value == GL_Options::GL_Value_On;
     GL_Settings_Change(&app, |s| {
         s.options.insert(id, value);
@@ -341,7 +332,7 @@ fn main() {
             app.manage(GL_State {
                 settings_path,
                 settings: Mutex::new(settings),
-                memory_total: AtomicU64::new(GL_Memory::GL_Memory_Total()),
+                memory_total: GL_Memory::GL_Memory_Total(),
                 busy: AtomicBool::new(false),
                 updating: AtomicBool::new(false),
                 update_text: Mutex::new(None),

@@ -9,7 +9,6 @@ import java.lang.reflect.Constructor;
 import java.lang.reflect.Field;
 import java.lang.reflect.Method;
 import java.lang.reflect.Modifier;
-import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.Enumeration;
@@ -19,7 +18,6 @@ import java.util.Locale;
 import java.util.Set;
 import java.util.jar.JarEntry;
 import java.util.jar.JarFile;
-import java.util.stream.Stream;
 
 import me.zed_0xff.zombie_buddy.Patch;
 import zombie.core.Core;
@@ -70,14 +68,6 @@ final class GM_Hooks {
     }
 
     private void GM_Scan(Path source) throws IOException {
-        if (Files.isDirectory(source)) {
-            try (Stream<Path> files = Files.walk(source)) {
-                for (Path file : (Iterable<Path>) files.filter(f -> f.toString().endsWith(".class")).sorted()::iterator) {
-                    GM_Class(source.relativize(file).toString().replace('\\', '/'), Files.readAllBytes(file));
-                }
-            }
-            return;
-        }
         try (JarFile jar = new JarFile(source.toFile())) {
             Enumeration<JarEntry> entries = jar.entries();
             while (entries.hasMoreElements()) {

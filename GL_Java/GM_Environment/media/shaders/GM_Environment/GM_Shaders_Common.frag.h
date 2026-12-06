@@ -1,17 +1,12 @@
 uniform sampler2D GM_Depth;
 uniform sampler2D GM_Field;
-uniform sampler2D GM_Bank;
-uniform float GM_Indoors;
 uniform sampler2D GM_Fog_Map;
 uniform vec4 GM_View;
-uniform vec4 GM_Tex;
-uniform vec4 GM_Ref;
 uniform vec4 GM_Field_Rect;
 uniform float GM_Field_On;
 uniform vec4 GM_Fog_Rect;
 uniform vec4 GM_Fog;
 uniform vec4 GM_Wind;
-uniform float GM_Time;
 uniform vec4 GM_Player;
 uniform float GM_Wake;
 uniform float GM_Fog_Time;

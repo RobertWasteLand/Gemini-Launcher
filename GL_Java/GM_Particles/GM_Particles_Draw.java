@@ -74,7 +74,7 @@ final class GM_Particles_Draw extends TextureDraw.GenericDrawer {
 
     @Override
     public void render() {
-        if (GM_Particles.GM_Is_Off() || this.frame == null) {
+        if (GM_Particles.GM_Is_Off()) {
             return;
         }
         try {
@@ -139,7 +139,6 @@ final class GM_Particles_Draw extends TextureDraw.GenericDrawer {
             GL30.glDeleteFramebuffers(GM_Depth_Fbo);
             GL11.glDeleteTextures(GM_Depth_Tex);
         }
-        GM_Depth_Fbo = 0;
         GM_Depth_Tex = GL11.glGenTextures();
         GL11.glBindTexture(GL11.GL_TEXTURE_2D, GM_Depth_Tex);
         GL11.glTexImage2D(GL11.GL_TEXTURE_2D, 0, GL30.GL_DEPTH24_STENCIL8, width, height, 0, GL30.GL_DEPTH_STENCIL, GL30.GL_UNSIGNED_INT_24_8, (ByteBuffer) null);

@@ -8,6 +8,10 @@ public final class IsoGridSquare {
     public static void setBlendFunc() {
     }
 
+    public IsoGridSquare getAdjacentSquare(IsoDirections dir) {
+        return null;
+    }
+
     public IsoWaterGeometry getWater() {
         return null;
     }

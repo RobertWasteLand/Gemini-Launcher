@@ -32,7 +32,7 @@ final class GL_Intro_Draw {
         UIManager.useUiFbo = false;
         core.StartFrameUI();
         GL_Measure();
-        GL_Fill(0.0f, 0.0f, 0.0f);
+        GL_Fill();
         GL_Blend_Normal();
     }
 
@@ -67,12 +67,13 @@ final class GL_Intro_Draw {
         IndieGL.glBlendFunc(GL11.GL_SRC_ALPHA, GL11.GL_ONE);
     }
 
-    static void GL_Fill(float r, float g, float b) {
+    static void GL_Fill() {
         Core core = Core.getInstance();
-        SpriteRenderer.instance.renderi(null, 0, 0, core.getScreenWidth(), core.getScreenHeight(), r, g, b, 1.0f, null);
+        SpriteRenderer.instance.renderi(null, 0, 0, core.getScreenWidth(), core.getScreenHeight(), 0.0f, 0.0f, 0.0f, 1.0f, null);
     }
 
-    static void GL_Cover_Bands(int from, int to, int bands) {
+    static void GL_Cover_Bands(int from, int to) {
+        int bands = GL_Intro.GL_Wipe_Bands;
         Core core = Core.getInstance();
         int height = core.getScreenHeight();
         int band = (height + bands - 1) / bands;
@@ -103,9 +104,6 @@ final class GL_Intro_Draw {
     }
 
     static void GL_Piece_Rows(Texture texture, float stageX, float stageY, int rowFrom, int rowTo, float r, float g, float b, float alpha) {
-        if (alpha <= 0.0f || rowTo <= rowFrom) {
-            return;
-        }
         float rows = texture.getHeight();
         float v0 = texture.getYStart() + (texture.getYEnd() - texture.getYStart()) * (rowFrom / rows);
         float v1 = texture.getYStart() + (texture.getYEnd() - texture.getYStart()) * (rowTo / rows);
@@ -115,13 +113,10 @@ final class GL_Intro_Draw {
         float y = GL_Stage_Y + (stageY + rowFrom) * GL_Stage_Scale;
         float w = texture.getWidth() * GL_Stage_Scale;
         float h = (rowTo - rowFrom) * GL_Stage_Scale;
-        SpriteRenderer.instance.render(texture, x, y, w, h, r, g, b, Math.min(1.0f, alpha), u0, v0, u1, v0, u1, v1, u0, v1);
+        SpriteRenderer.instance.render(texture, x, y, w, h, r, g, b, alpha, u0, v0, u1, v0, u1, v1, u0, v1);
     }
 
     static void GL_Capsule(Texture texture, float left, float top, float right, float bottom, float radius, float r, float g, float b, float alpha) {
-        if (alpha <= 0.0f || radius <= 0.0f) {
-            return;
-        }
         float half = (bottom - top) * 0.5f;
         float middle = top + half;
         float from = left + half;
@@ -141,13 +136,12 @@ final class GL_Intro_Draw {
         float u1 = (u0 + u2) * 0.5f;
         float v0 = texture.getYStart();
         float v1 = texture.getYEnd();
-        float a = Math.min(1.0f, alpha);
         float cap = radius * scale;
-        SpriteRenderer.instance.render(texture, x0, y, cap, h, r, g, b, a, u0, v0, u1, v0, u1, v1, u0, v1);
+        SpriteRenderer.instance.render(texture, x0, y, cap, h, r, g, b, alpha, u0, v0, u1, v0, u1, v1, u0, v1);
         if (x2 > x1) {
-            SpriteRenderer.instance.render(texture, x1, y, x2 - x1, h, r, g, b, a, u1, v0, u1, v0, u1, v1, u1, v1);
+            SpriteRenderer.instance.render(texture, x1, y, x2 - x1, h, r, g, b, alpha, u1, v0, u1, v0, u1, v1, u1, v1);
         }
-        SpriteRenderer.instance.render(texture, x2, y, cap, h, r, g, b, a, u1, v0, u2, v0, u2, v1, u1, v1);
+        SpriteRenderer.instance.render(texture, x2, y, cap, h, r, g, b, alpha, u1, v0, u2, v0, u2, v1, u1, v1);
     }
 
     static void GL_Sprite(Texture texture, int x, int y, int unit, boolean mirror) {

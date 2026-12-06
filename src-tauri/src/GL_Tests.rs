@@ -177,7 +177,7 @@ fn GL_Test_Launch_Plan() {
 #[test]
 fn GL_Test_Particles_Addon() {
     let addon = GL_Addon_Find("GM_Particles").expect("particles addon");
-    assert!(addon.required && addon.default);
+    assert!(addon.required);
     assert_eq!(addon.label, "Particles");
     let ids: Vec<&str> = GL_Addons.iter().map(|a| a.id).collect();
     assert_eq!(ids, ["GL_Core", "GM_Environment", "GM_Particles", "GM_Races"]);
@@ -186,7 +186,7 @@ fn GL_Test_Particles_Addon() {
 #[test]
 fn GL_Test_Races_Addon() {
     let addon = GL_Addon_Find("GM_Races").expect("races addon");
-    assert!(addon.required && addon.default);
+    assert!(addon.required);
     assert_eq!(addon.label, "Races");
 }
 
@@ -645,7 +645,6 @@ fn GL_Test_Fixes_Option() {
     settings.options.insert(GL_Option_Patches.to_owned(), GL_Value_On.to_owned());
     settings.options.insert(GL_Option_Fixes.to_owned(), GL_Value_Off.to_owned());
     assert!(!GL_Fixes_On(&settings));
-    assert!(GL_Launch_Build(&settings, 64).jvm.iter().all(|arg| !arg.contains("mdc-agent")));
 }
 
 #[test]
@@ -810,6 +809,7 @@ fn GL_Test_Update_From() {
     assert_eq!(GL_Update_From_Text(Some("New here? Download the setup .exe below.")), GL_Text_From_Gemini);
     assert_eq!(GL_Update_From_Text(Some("New here?\r\n\r\nUpdate from: Gemini\r\n")), GL_Text_From_Gemini);
     assert_eq!(GL_Update_From_Text(Some("New here?\n\nUpdate from: Minidoracat Patcher\n")), GL_Text_From_Fixes);
+    assert_eq!(GL_Update_From_Text(Some("<!--\nUpdate from: Minidoracat Patcher\n-->\n")), GL_Text_From_Fixes);
     assert_eq!(GL_Update_From_Text(Some("Update from: Both")), GL_Text_From_Both);
     assert_eq!(GL_Update_From_Text(Some("Update from: Somebody")), GL_Text_From_Gemini);
     let workflow = include_str!("../../.github/workflows/GL_Release.yml");

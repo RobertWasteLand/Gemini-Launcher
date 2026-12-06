@@ -31,10 +31,7 @@ impl GL_Settings {
             std::fs::create_dir_all(parent).map_err(|e| e.to_string())?;
         }
         let text = serde_json::to_string_pretty(self).map_err(|e| e.to_string())?;
-        let mut temp = path.as_os_str().to_owned();
-        temp.push(".GL_Temp");
-        std::fs::write(&temp, text).map_err(|e| e.to_string())?;
-        std::fs::rename(&temp, path).map_err(|e| e.to_string())
+        crate::GL_Buddy::GL_File_Write(path, text.as_bytes()).map_err(|e| e.to_string())
     }
 }
 

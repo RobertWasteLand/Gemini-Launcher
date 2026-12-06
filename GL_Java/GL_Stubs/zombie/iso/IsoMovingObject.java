@@ -16,4 +16,8 @@ public class IsoMovingObject {
     public float getZ() {
         return 0.0f;
     }
+
+    public boolean isOnFloor() {
+        return false;
+    }
 }

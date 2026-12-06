@@ -166,9 +166,8 @@ float GM_Shore_Line(vec2 fuv)
 	return clamp(1.0 - min(e, (e * 2.0 + ring) / 10.0), 0.0, 1.0);
 }
 
-void GM_Water_Main(float quality)
+void GM_Water_Main(float hq)
 {
-	float hq = quality;
 	float h = GM_Water_Depth;
 	bool shore = GM_Shore_Quad > 0.5 || (GM_Shore_Quad > -0.5 && h < 0.9995);
 	float u = clamp(h, 0.0, 1.0);
@@ -232,7 +231,7 @@ void GM_Water_Main(float quality)
 	float fres = 0.04 + 0.96 * pow(1.0 - clamp(dot(n, GM_Eye), 0.0, 1.0), 5.0);
 	vec3 posEye = GM_Sky_Vec(vec2((gl_FragCoord.x - WViewport.x) / WViewport.z, 1.0 - (gl_FragCoord.y - WViewport.y) / WViewport.w));
 	vec2 rc = GM_Sphere_Map(n, posEye);
-	vec3 sky = mix(texture2D(WaterTextureReflectionB, rc).rgb, texture2D(WaterTextureReflectionA, rc).rgb, min(WReflectionParam, 1.0));
+	vec3 sky = GM_Sky_At(rc);
 
 	float dd = max(dist, 0.0);
 	float z1 = smoothstep(0.3, 2.8, dd + swell * 0.6 - 0.3);
@@ -295,7 +294,7 @@ void GM_Water_Main(float quality)
 		float cap = GM_Edge(ridge + capn * 0.22, 1.02 - (ws - 4.0) * 0.016, soft * 0.4) * smoothstep(4.0, 8.0, ws) * openw * GM_Water_Open;
 		col = mix(col, GM_Foam, cap * 0.85);
 	}
-	float sea = clamp(0.3 + ws * 0.08, 0.0, 1.0) * (1.0 - smoothstep(0.08, 0.3, spd)) * GM_Water_Open * smoothstep(0.5, 4.0, fetch);
+	float sea = clamp(0.3 + ws * 0.08, 0.0, 1.0) * (1.0 - flowing) * GM_Water_Open * smoothstep(0.5, 4.0, fetch);
 	float jit = GM_Noise(p * 0.085 + vec2(3.1, 7.7));
 	float sets = 0.6 + 0.4 * sin(WTime * 0.21 + jit * 5.0);
 	float phase0 = WTime * 1.5 + jit * 3.0;
@@ -303,9 +302,6 @@ void GM_Water_Main(float quality)
 	{
 		float sw = sin(dd * 0.9 + WTime * 0.9 + jit * 2.0);
 		col *= 1.0 + sw * 0.05 * sea * smoothstep(2.0, 6.0, dd) * fk;
-	}
-	if (known)
-	{
 		float wob = GM_Noise(p * 1.1 + vec2(0.0, WTime * 0.03) + 5.0) - 0.5;
 		float w = fract(((dd + wob * 0.28) * 1.85 + phase0) * 0.159155);
 		float prof = w < 0.86 ? pow(1.0 - w / 0.86, 3.0) : smoothstep(0.86, 1.0, w);

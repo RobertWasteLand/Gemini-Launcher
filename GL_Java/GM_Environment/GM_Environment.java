@@ -21,6 +21,7 @@ import zombie.iso.IsoWaterGeometry;
 import zombie.iso.IsoWorld;
 import zombie.iso.SpriteDetails.IsoFlagType;
 import zombie.iso.WaterShader;
+import zombie.iso.fboRenderChunk.FBORenderCell;
 import zombie.iso.fboRenderChunk.ObjectRenderLayer;
 import zombie.iso.objects.IsoThumpable;
 import zombie.iso.sprite.IsoSprite;
@@ -35,6 +36,7 @@ public final class GM_Environment {
     public static volatile boolean GM_Water_Plants;
     private static volatile boolean GM_Failed;
     private static volatile boolean GM_Stickers_Failed;
+    private static volatile boolean GM_Joins_Failed;
     private static boolean GM_Shown;
     private static Object GM_Effect;
     private static Object GM_Vanilla_Effect;
@@ -62,7 +64,6 @@ public final class GM_Environment {
             GM_Shaders.GM_Fail("older OpenGL", new IllegalStateException(card));
             GM_Fail("older OpenGL", new IllegalStateException(card));
         }
-        GM_Layers_Apply();
     }
 
     private static boolean GM_Old_Graphics() {
@@ -171,6 +172,21 @@ public final class GM_Environment {
             System.out.println("[GL_Java] GM_Environment shore tiles off, the water stays on (" + t + ")");
         }
         GM_Timing.GM_Cpu_Shore(start);
+    }
+
+    public static void GM_Bank_Joins(IsoObject floor, Object color) {
+        if (GM_Joins_Failed || !GM_Solid_Bank || !FBORenderCell.instance.renderTranslucentOnly) {
+            return;
+        }
+        try {
+            if (GM_Settings.GM_Test("joins")) {
+                throw new IllegalStateException("test failure: joins");
+            }
+            GM_Joins.GM_Draw(floor, color);
+        } catch (Throwable t) {
+            GM_Joins_Failed = true;
+            System.out.println("[GL_Java] GM_Environment bank tile joins off, the water stays on (" + t + ")");
+        }
     }
 
     public static ObjectRenderLayer GM_Water_Layer(IsoObject object, ObjectRenderLayer layer) {

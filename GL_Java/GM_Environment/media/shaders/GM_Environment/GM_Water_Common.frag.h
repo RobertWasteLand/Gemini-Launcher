@@ -1,2 +1,2 @@
 
-void GM_Water_Main(float quality);
+void GM_Water_Main(float hq);

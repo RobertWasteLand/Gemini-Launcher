@@ -97,7 +97,6 @@ final class GM_Shaders {
         float fogX;
         float fogY;
         boolean bypass;
-        boolean depth;
         int debug;
         final float[] fx = new float[GM_Fx_Slots];
     }
@@ -363,7 +362,6 @@ final class GM_Shaders {
             frame.driftX = (float) GM_Drift_X;
             frame.driftY = (float) GM_Drift_Y;
             frame.bypass = settings.bypass;
-            frame.depth = settings.depth;
             frame.debug = settings.debug;
             frame.fx[GM_Fx_Fog] = settings.GM_Value(GM_Features.GM_Fog, 1);
             frame.fx[GM_Fx_Wake] = settings.GM_Value(GM_Features.GM_Fog_Wake, 1);
@@ -656,7 +654,7 @@ final class GM_Shaders {
         }
         GL20.glUniform1i(locs.fogMap, GM_Unit_Fog);
         GM_Uniforms(frame, field, locs);
-        GL20.glUniform4f(locs.sun, 0.0f, 0.0f, frame.sunAmount, 0.0f);
+        GL20.glUniform1f(locs.sun, frame.sunAmount);
         GL20.glUniform3fv(locs.sunColour, frame.sunColour);
         GL20.glUniform3fv(locs.fogColour, frame.fogColour);
         GL20.glUniform1fv(locs.effects, frame.fx);

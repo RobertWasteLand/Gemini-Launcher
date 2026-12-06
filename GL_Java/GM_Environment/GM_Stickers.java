@@ -19,7 +19,7 @@ import zombie.iso.sprite.IsoSpriteInstance;
 
 final class GM_Stickers {
     static final int GM_Reach = 2;
-    static final String GM_Ground = "blends_natural";
+    private static final String GM_Ground = "blends_natural";
 
     private static final IdentityHashMap<IsoGridSquare, Boolean> GM_Seen = new IdentityHashMap<>(4096);
 
@@ -42,9 +42,6 @@ final class GM_Stickers {
         try {
             for (int i = 0; i < grid.size(); i++) {
                 IsoGridSquare shore = grid.get(i);
-                if (shore == null) {
-                    continue;
-                }
                 for (int a = 0; a <= GM_Reach; a++) {
                     for (int b = 0; a + b <= GM_Reach; b++) {
                         IsoGridSquare square = a + b == 0 ? shore : cell.getGridSquare(shore.x + a, shore.y + b, shore.z);
@@ -63,7 +60,7 @@ final class GM_Stickers {
     }
 
     private static void GM_Square(IsoGridSquare square, int player) {
-        IsoWaterGeometry water = square.z == 0 ? square.getWater() : null;
+        IsoWaterGeometry water = square.getWater();
         if (water == null) {
             return;
         }
@@ -82,22 +79,46 @@ final class GM_Stickers {
             if (sprite == null || !sprite.solidfloor) {
                 continue;
             }
-            if (shore && GM_Built(sprite.getName())) {
+            if (shore && !GM_Natural(sprite.getName())) {
                 FBORenderCell.instance.renderFloor(object);
                 IndieGL.glDepthMask(false);
                 IsoGridSquare.setBlendFunc();
                 continue;
             }
             ArrayList<IsoSpriteInstance> stickers = object.getAttachedAnimSprite();
-            if ((stickers == null || stickers.isEmpty()) && object.getOverlaySprite() == null) {
+            int count = stickers == null ? 0 : stickers.size();
+            boolean ground = false;
+            boolean built = false;
+            for (int k = 0; k < count; k++) {
+                if (GM_Natural(stickers.get(k).getParentSprite().getName())) {
+                    ground = true;
+                } else {
+                    built = true;
+                }
+            }
+            if (!built && object.getOverlaySprite() == null) {
                 continue;
             }
-            object.renderAttachedAndOverlaySprites(object.getForwardIsoDirection(), square.x, square.y, square.z, light, true, false, null, null);
+            object.renderAttachedAndOverlaySprites(object.getForwardIsoDirection(), square.x, square.y, square.z, light, !ground, false, null, null);
             IndieGL.glDepthMask(false);
+            if (ground && built) {
+                GM_Pieces(object, square, light);
+            }
         }
     }
 
-    static boolean GM_Built(String name) {
-        return name != null && !name.startsWith(GM_Ground);
+    private static void GM_Pieces(IsoObject floor, IsoGridSquare square, Object light) {
+        ArrayList<IsoSpriteInstance> stickers = floor.getAttachedAnimSprite();
+        for (int k = 0; k < stickers.size(); k++) {
+            IsoSprite piece = stickers.get(k).getParentSprite();
+            if (!GM_Natural(piece.getName())) {
+                piece.render(stickers.get(k), floor, square.x, square.y, square.z, floor.getForwardIsoDirection(), floor.offsetX,
+                    floor.offsetY + floor.getRenderYOffset() * 2.0f, (ColorInfo) light, true);
+            }
+        }
+    }
+
+    private static boolean GM_Natural(String name) {
+        return name != null && name.startsWith(GM_Ground);
     }
 }

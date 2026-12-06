@@ -39,7 +39,6 @@ public final class GL_Intro {
     private static boolean GL_Loaded;
     private static GL_Intro_Art GL_Art;
     private static long GL_Warning_Shown;
-    private static boolean GL_Running;
     private static boolean GL_Credited;
     private static boolean GL_Menu_Up;
     private static int GL_Phase = -1;
@@ -94,9 +93,8 @@ public final class GL_Intro {
         }
         try {
             long now = System.nanoTime();
-            if (!GL_Running) {
+            if (GL_Phase < 0) {
                 GL_Load();
-                GL_Running = true;
                 GL_Last = now;
                 GL_Phase_Start(GL_Warning_Shown != 0L ? GL_Phase_Warning : GL_Phase_Logos);
             }
@@ -136,7 +134,6 @@ public final class GL_Intro {
         GL_Menu_Up = true;
         if (GL_Cover == GL_Cover_Black) {
             GL_Cover = GL_Cover_Wipe;
-            GL_Wipe_Start = 0L;
         }
     }
 
@@ -145,7 +142,7 @@ public final class GL_Intro {
             try {
                 GL_Intro_Draw.GL_Measure();
                 GL_Intro_Draw.GL_Blend_Normal();
-                GL_Intro_Draw.GL_Fill(0.0f, 0.0f, 0.0f);
+                GL_Intro_Draw.GL_Fill();
                 GL_Intro_Draw.GL_Slide(GL_Art.warning, 1.0f);
             } catch (Throwable t) {
                 GL_Fail("warning while loading", t);
@@ -173,7 +170,7 @@ public final class GL_Intro {
                     return;
                 }
             }
-            GL_Intro_Draw.GL_Cover_Bands(GL_Wipe_Bands - covered, GL_Wipe_Bands, GL_Wipe_Bands);
+            GL_Intro_Draw.GL_Cover_Bands(GL_Wipe_Bands - covered, GL_Wipe_Bands);
         } catch (Throwable t) {
             GL_Cover = GL_Cover_None;
             GL_Fail("menu wipe", t);
@@ -232,7 +229,6 @@ public final class GL_Intro {
             GL_Intro_Art.GL_Art_Effect(GL_Art.flash);
         } else if (phase == GL_Phase_Done) {
             GL_Jingle_Stop();
-            GL_Running = false;
             GL_Cover = GL_Cover_Black;
             GL_Done_At = System.nanoTime();
             GL_Knight = null;
@@ -291,7 +287,7 @@ public final class GL_Intro {
     private static void GL_Draw() {
         if (GL_Phase == GL_Phase_Close) {
             GL_Draw_Scene(GL_Close_Under, GL_Close_Time);
-            GL_Intro_Draw.GL_Cover_Bands(0, Math.min(GL_Wipe_Bands, GL_Close_Tick + 1), GL_Wipe_Bands);
+            GL_Intro_Draw.GL_Cover_Bands(0, Math.min(GL_Wipe_Bands, GL_Close_Tick + 1));
         } else {
             GL_Draw_Scene(GL_Phase, GL_Phase_Time);
         }
@@ -369,7 +365,6 @@ public final class GL_Intro {
             return;
         }
         GL_Failed = true;
-        GL_Running = false;
         GL_Cover = GL_Cover_None;
         try {
             GL_Jingle_Stop();

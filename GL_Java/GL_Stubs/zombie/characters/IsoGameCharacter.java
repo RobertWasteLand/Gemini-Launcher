@@ -7,6 +7,30 @@ public abstract class IsoGameCharacter extends zombie.iso.IsoMovingObject {
         return false;
     }
 
+    public boolean isSeatedInVehicle() {
+        return false;
+    }
+
+    public boolean isSittingOnFurniture() {
+        return false;
+    }
+
+    public boolean isSitOnGround() {
+        return false;
+    }
+
+    public boolean isOnBed() {
+        return false;
+    }
+
+    public boolean isAsleep() {
+        return false;
+    }
+
+    public boolean isKnockedDown() {
+        return false;
+    }
+
     public boolean hasAnimationPlayer() {
         return false;
     }

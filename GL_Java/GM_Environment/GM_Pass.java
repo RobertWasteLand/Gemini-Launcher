@@ -19,6 +19,7 @@ final class GM_Pass extends TextureDraw.GenericDrawer {
     static final String GM_Sim_Name = "GM_Environment/GM_Shaders_Fog";
     static final int GM_Fog_Size = 512;
     static final float GM_Fog_Jump = 40.0f;
+    static final float GM_Fog_Tick = 1.0f / 60.0f;
     private static final int GM_Error_Max = 32;
     private static final int GM_Margin = 64;
     private static int GM_X0;
@@ -34,12 +35,12 @@ final class GM_Pass extends TextureDraw.GenericDrawer {
     private static int GM_Fog_Current;
     private static float GM_Window_X;
     private static float GM_Window_Y;
+    private static float GM_Fog_Pending;
     private static volatile boolean GM_Fog_Fresh = true;
     private static int GM_Vao;
     private static int GM_Vbo;
     private static int GM_W;
     private static int GM_H;
-    private static boolean GM_Ready;
     private static final int[] GM_Viewport = new int[4];
 
     private static final GM_Shaders.GM_Locs GM_Sim_Locs = new GM_Shaders.GM_Locs();
@@ -110,7 +111,6 @@ final class GM_Pass extends TextureDraw.GenericDrawer {
             }
             GM_Fog_Fresh = true;
         }
-        GM_Ready = true;
         return true;
     }
 
@@ -227,7 +227,7 @@ final class GM_Pass extends TextureDraw.GenericDrawer {
 
     @Override
     public void render() {
-        if (!GM_Ready || GM_Shaders.GM_Off()) {
+        if (GM_Shaders.GM_Off()) {
             return;
         }
         try {
@@ -270,11 +270,9 @@ final class GM_Pass extends TextureDraw.GenericDrawer {
             GM_Used(width, height);
             GM_Timing.GM_Stamp(GM_Timing.GM_Begin);
             GL11.glDisable(GL11.GL_SCISSOR_TEST);
-            if (this.frame.depth) {
-                GL30.glBindFramebuffer(GL30.GL_READ_FRAMEBUFFER, world.getBufferId());
-                GL30.glBindFramebuffer(GL30.GL_DRAW_FRAMEBUFFER, GM_Depth_Fbo);
-                GL30.glBlitFramebuffer(GM_X0, GM_Y0, GM_X1, GM_Y1, GM_X0, GM_Y0, GM_X1, GM_Y1, GL11.GL_DEPTH_BUFFER_BIT, GL11.GL_NEAREST);
-            }
+            GL30.glBindFramebuffer(GL30.GL_READ_FRAMEBUFFER, world.getBufferId());
+            GL30.glBindFramebuffer(GL30.GL_DRAW_FRAMEBUFFER, GM_Depth_Fbo);
+            GL30.glBlitFramebuffer(GM_X0, GM_Y0, GM_X1, GM_Y1, GM_X0, GM_Y0, GM_X1, GM_Y1, GL11.GL_DEPTH_BUFFER_BIT, GL11.GL_NEAREST);
             GM_Timing.GM_Stamp(GM_Timing.GM_Blit);
             GL11.glDisable(GL11.GL_DEPTH_TEST);
             GL11.glDisable(GL11.GL_BLEND);
@@ -336,6 +334,10 @@ final class GM_Pass extends TextureDraw.GenericDrawer {
         boolean reset = GM_Fog_Fresh
             || Math.abs(this.frame.fogX - GM_Window_X) > GM_Fog_Jump
             || Math.abs(this.frame.fogY - GM_Window_Y) > GM_Fog_Jump;
+        GM_Fog_Pending += this.frame.dt;
+        if (!reset && GM_Fog_Pending < GM_Fog_Tick && this.frame.fogX == GM_Window_X && this.frame.fogY == GM_Window_Y) {
+            return;
+        }
         GL30.glBindFramebuffer(GL30.GL_FRAMEBUFFER, GM_Fog_Fbo[next]);
         GL11.glViewport(0, 0, GM_Fog_Size, GM_Fog_Size);
         GL20.glUseProgram(GM_Sim_Program.getShaderID());
@@ -344,8 +346,9 @@ final class GM_Pass extends TextureDraw.GenericDrawer {
         GL20.glUniform1i(GM_Sim_Locs.fogMap, 0);
         GM_Shaders.GM_Uniforms(this.frame, null, GM_Sim_Locs);
         GL20.glUniform4f(GM_Sim_Prev, GM_Window_X, GM_Window_Y, 1.0f / GM_Shaders.GM_Fog_Window, GM_Shaders.GM_Fog_Window);
-        GL20.glUniform4f(GM_Sim_Step, this.frame.dt, 0.0f, reset ? 1.0f : 0.0f, GM_Fog_Size);
+        GL20.glUniform4f(GM_Sim_Step, GM_Fog_Pending, 0.0f, reset ? 1.0f : 0.0f, GM_Fog_Size);
         GL11.glDrawArrays(GL11.GL_TRIANGLES, 0, 3);
+        GM_Fog_Pending = 0.0f;
         GM_Fog_Current = next;
         GM_Window_X = this.frame.fogX;
         GM_Window_Y = this.frame.fogY;

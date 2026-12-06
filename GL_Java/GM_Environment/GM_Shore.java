@@ -44,7 +44,7 @@ final class GM_Shore {
                     }
                     seen.add(chunk);
                     if (GM_Wet(chunk)) {
-                        GM_Redraw_Around(map, cx, cy, width, redraw);
+                        GM_Redraw_Around(map, cx, cy, redraw);
                     }
                 }
             }
@@ -56,14 +56,11 @@ final class GM_Shore {
             + String.format(Locale.ROOT, "%.1f", (System.nanoTime() - start) / 1.0e6) + " ms");
     }
 
-    private static void GM_Redraw_Around(IsoChunkMap map, int cx, int cy, int width, Set<IsoChunk> redraw) {
+    private static void GM_Redraw_Around(IsoChunkMap map, int cx, int cy, Set<IsoChunk> redraw) {
         for (int dy = -1; dy <= 1; dy++) {
             for (int dx = -1; dx <= 1; dx++) {
                 int x = cx + dx;
                 int y = cy + dy;
-                if (x < 0 || y < 0 || x >= width || y >= width) {
-                    continue;
-                }
                 IsoChunk near = map.getChunk(x, y);
                 if (near != null) {
                     redraw.add(near);

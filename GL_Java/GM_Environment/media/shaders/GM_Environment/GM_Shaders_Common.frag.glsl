@@ -1,6 +1,5 @@
 #version 330
 
-uniform sampler2D GM_Depth;
 uniform sampler2D GM_Field;
 uniform sampler2D GM_Bank;
 uniform float GM_Indoors;
@@ -16,7 +15,6 @@ uniform vec4 GM_Wind;
 uniform float GM_Time;
 uniform vec4 GM_Player;
 uniform float GM_Wake;
-uniform float GM_Fog_Time;
 
 float GM_Hash(vec2 p)
 {

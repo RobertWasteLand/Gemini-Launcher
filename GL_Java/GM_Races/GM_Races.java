@@ -8,12 +8,19 @@ import java.util.HashSet;
 import java.util.LinkedHashMap;
 import java.util.Map;
 import java.util.Set;
+import zombie.characters.IsoGameCharacter;
+import zombie.core.skinnedmodel.advancedanimation.AnimatedModel;
+import zombie.core.skinnedmodel.animation.AnimationPlayer;
+import zombie.core.skinnedmodel.model.Model;
 import zombie.core.skinnedmodel.model.ModelInstance;
 import zombie.core.skinnedmodel.visual.HumanVisual;
 import zombie.core.skinnedmodel.visual.IHumanVisual;
+import zombie.iso.Vector3;
+import zombie.iso.objects.ShadowParams;
 
 public final class GM_Races {
     static final boolean GM_Dev = Boolean.getBoolean("GL_Dev");
+    static final double GM_Version = 2;
     static final String GM_Skin_Root = "GM_Races/";
     static final String[] GM_Skeleton_Skins = {"SkeletonBurned", "Skeleton", "SkeletonMuscle"};
     static final String[][] GM_Hooks = {
@@ -23,6 +30,10 @@ public final class GM_Races {
         {"zombie.core.skinnedmodel.model.Model", "DrawSolid", "2"},
         {"zombie.core.skinnedmodel.advancedanimation.AnimatedModel", "DrawCharSingular", "1"},
         {"zombie.core.skinnedmodel.visual.HumanVisual", "getSkinTexture", "0"},
+        {"zombie.core.skinnedmodel.advancedanimation.AnimatedModel", "calculateShadowParams", "2"},
+        {"zombie.iso.fboRenderChunk.FBORenderCell", "renderPlayer", "2"},
+        {"zombie.iso.fboRenderChunk.FBORenderCell", "renderMovingObject", "1"},
+        {"zombie.iso.fboRenderChunk.FBORenderShadows", "addShadow", "12"},
     };
     static final String[][] GM_Fields = {
         {"zombie.core.skinnedmodel.visual.HumanVisual", "skinTextureName"},
@@ -34,6 +45,13 @@ public final class GM_Races {
     private static final Map<String, GM_Races_Race> GM_Defined = new LinkedHashMap<>();
     private static final Set<String> GM_Noted = new HashSet<>();
     private static volatile boolean GM_Off_Now;
+    private static final float GM_Shadow_Least = 0.65f;
+    private static final float GM_Shadow_Person = 0.45f;
+    private static final float GM_Tiles = 1.5f;
+    private static final float[] GM_Shadow_Small = new float[5];
+    private static final Vector3 GM_Shadow_Spot = new Vector3();
+    private static float GM_Shadow_Size;
+    private static Object GM_Shadow_Owner;
     private static boolean GM_Started;
     private static VarHandle GM_Skin_Name;
     static Field GM_Vbo_Handle;
@@ -131,18 +149,21 @@ public final class GM_Races {
     }
 
     static GM_Races_Race GM_Race_Of_Instance(Object instance) {
-        if (GM_Now.length == 0 || GM_Off_Now || !(instance instanceof ModelInstance m)) {
+        return GM_Owner_Of(instance) instanceof IHumanVisual h ? GM_Race_Of(h.getHumanVisual()) : null;
+    }
+
+    static Object GM_Owner_Of(Object instance) {
+        if (!(instance instanceof ModelInstance m)) {
             return null;
         }
-        Object who = m.character;
-        if (who == null) {
-            ModelInstance root = m;
-            while (root.parent != null) {
-                root = root.parent;
-            }
-            who = root.character != null ? root.character : root.getOwner();
+        if (m.character != null) {
+            return m.character;
         }
-        return who instanceof IHumanVisual h ? GM_Race_Of(h.getHumanVisual()) : null;
+        ModelInstance root = m;
+        while (root.parent != null) {
+            root = root.parent;
+        }
+        return root.character != null ? root.character : root.getOwner();
     }
 
     static GM_Races_Race GM_Race_Of(Object visual) {
@@ -156,7 +177,7 @@ public final class GM_Races {
         }
         for (GM_Races_Race race : races) {
             if (skin.startsWith(race.skin)) {
-                return v.isSkeleton() ? null : race;
+                return v.isSkeleton() && race.size == 1 ? null : race;
             }
         }
         return null;
@@ -180,6 +201,80 @@ public final class GM_Races {
         } catch (Throwable t) {
             return false;
         }
+    }
+
+    public static void GM_Shadow_Start(Object owner) {
+        GM_Shadow_Owner = null;
+        try {
+            if (GM_Now.length == 0 || GM_Off_Now || !(owner instanceof IHumanVisual h)) {
+                return;
+            }
+            GM_Races_Race race = GM_Race_Of(h.getHumanVisual());
+            if (race != null && race.size != 1) {
+                GM_Shadow_Size = race.size;
+                GM_Shadow_Owner = owner;
+            }
+        } catch (Throwable t) {
+            GM_Off("the shadow failed (" + t + ")");
+        }
+    }
+
+    public static void GM_Shadow_End() {
+        GM_Shadow_Owner = null;
+    }
+
+    public static float[] GM_Shadow_Fit(float x, float y, float w, float fm, float bm) {
+        if (GM_Shadow_Owner == null && w >= GM_Shadow_Person) {
+            return null;
+        }
+        try {
+            float size = GM_Shadow_Owner == null ? w / GM_Shadow_Person : GM_Shadow_Size;
+            float half = size * Math.max(GM_Shadow_Least, (fm + bm) / 2);
+            float ahead = (fm - bm) / 2;
+            GM_Shadow_Spot.x = x;
+            GM_Shadow_Spot.y = y;
+            if (GM_Shadow_Owner instanceof IsoGameCharacter c) {
+                ahead = 0;
+                int hips = c.hasAnimationPlayer() ? GM_Hips_Of(c.getAnimationPlayer()) : -1;
+                if (hips >= 0) {
+                    Model.boneToWorldCoords(c, hips, GM_Shadow_Spot);
+                }
+            }
+            GM_Shadow_Small[0] = GM_Shadow_Spot.x;
+            GM_Shadow_Small[1] = GM_Shadow_Spot.y;
+            GM_Shadow_Small[2] = size * GM_Shadow_Least;
+            GM_Shadow_Small[3] = half + ahead;
+            GM_Shadow_Small[4] = half - ahead;
+            return GM_Shadow_Small;
+        } catch (Throwable t) {
+            GM_Off("the shadow failed (" + t + ")");
+            return null;
+        }
+    }
+
+    public static void GM_Shadow_Corpse(Object model, Object shadow, boolean ragdoll) {
+        try {
+            if (GM_Now.length == 0 || GM_Off_Now || !(model instanceof IHumanVisual h) || !(shadow instanceof ShadowParams s)) {
+                return;
+            }
+            GM_Races_Race race = GM_Race_Of(h.getHumanVisual());
+            if (race == null || race.size == 1) {
+                return;
+            }
+            AnimationPlayer player = ((AnimatedModel) model).getAnimationPlayer();
+            int hips = ragdoll ? -1 : GM_Hips_Of(player);
+            float ahead = hips < 0 ? 0 : -GM_Tiles * player.getModelTransformAt(hips).m23;
+            float half = (s.fm + s.bm) / 2;
+            s.w *= race.size;
+            s.fm = half + ahead;
+            s.bm = half - ahead;
+        } catch (Throwable t) {
+            GM_Off("the shadow failed (" + t + ")");
+        }
+    }
+
+    private static int GM_Hips_Of(Object player) {
+        return player instanceof AnimationPlayer p && p.isReady() ? p.getSkinningBoneIndex("Bip01_Pelvis", -1) : -1;
     }
 
     public static void GM_Palette(Object data) {

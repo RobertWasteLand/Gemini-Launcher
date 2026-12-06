@@ -105,7 +105,6 @@ final class GL_Intro_Knight {
         phase = next;
         phaseTime = 0.0f;
         if (next == GL_Phase_Sword) {
-            facingRight = false;
             GL_Intro_Art.GL_Art_Effect(art.sword);
         }
     }
@@ -113,9 +112,6 @@ final class GL_Intro_Knight {
     private void GL_Knight_Wave_Start() {
         wave++;
         gap = 0.0f;
-        for (int i = 0; i < GL_Knight_Most; i++) {
-            state[i] = GL_None;
-        }
         float half = GL_Knight_Half();
         for (int i = 0; i < GL_Knight_Wave_Side[wave].length; i++) {
             state[i] = GL_Queued;

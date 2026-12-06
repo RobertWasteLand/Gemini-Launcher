@@ -82,9 +82,10 @@ jobs:
           tagName: v__VERSION__
           releaseName: Gemini (build __VERSION__)
           releaseBody: |
-            New here? Download the setup .exe below and run it. Already installed? The launcher offers this update the next time you open it.
-
+            <!--
             Update from: ${{ inputs.GL_Update_From }}
+            -->
           releaseDraft: false
           prerelease: false
           updaterJsonPreferNsis: true
+          uploadUpdaterSignatures: false

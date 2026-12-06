@@ -21,11 +21,16 @@ vec2 GM_Curl(vec2 p)
 
 vec2 GM_Source(vec2 u, float t)
 {
-	float coarse = GM_Fbm(u * 0.06 + vec2(t * 0.013, -t * 0.009) + GM_Fog_Step.y);
-	float fine = GM_Fbm(u * 0.21 - vec2(t * 0.02, t * 0.015) + GM_Fog_Step.y * 3.0);
+	float coarse = GM_Fbm(u * 0.06 + vec2(t * 0.013, -t * 0.009));
+	float fine = GM_Fbm(u * 0.21 - vec2(t * 0.02, t * 0.015));
 	coarse = smoothstep(0.18, 0.82, coarse);
 	fine = smoothstep(0.25, 0.75, fine);
 	return vec2(0.2 + 0.8 * coarse, fine);
+}
+
+vec4 GM_Catmull_Rom(float f)
+{
+	return vec4(f * (-0.5 + f * (1.0 - 0.5 * f)), 1.0 + f * f * (-2.5 + 1.5 * f), f * (0.5 + f * (2.0 - 1.5 * f)), f * f * (-0.5 + 0.5 * f));
 }
 
 vec4 GM_Prev(vec2 uv)
@@ -34,25 +39,18 @@ vec4 GM_Prev(vec2 uv)
 	vec2 samplePos = uv * size;
 	vec2 texPos1 = floor(samplePos - 0.5) + 0.5;
 	vec2 f = samplePos - texPos1;
-	vec2 w0 = f * (-0.5 + f * (1.0 - 0.5 * f));
-	vec2 w1 = 1.0 + f * f * (-2.5 + 1.5 * f);
-	vec2 w2 = f * (0.5 + f * (2.0 - 1.5 * f));
-	vec2 w3 = f * f * (-0.5 + 0.5 * f);
-	vec2 w12 = w1 + w2;
-	vec2 offset12 = w2 / w12;
-	vec2 texPos0 = (texPos1 - 1.0) / size;
-	vec2 texPos3 = (texPos1 + 2.0) / size;
-	vec2 texPos12 = (texPos1 + offset12) / size;
+	vec4 wx = GM_Catmull_Rom(f.x);
+	vec4 wy = GM_Catmull_Rom(f.y);
 	vec4 r = vec4(0.0);
-	r += texture2D(GM_Fog_Map, vec2(texPos0.x, texPos0.y)) * w0.x * w0.y;
-	r += texture2D(GM_Fog_Map, vec2(texPos12.x, texPos0.y)) * w12.x * w0.y;
-	r += texture2D(GM_Fog_Map, vec2(texPos3.x, texPos0.y)) * w3.x * w0.y;
-	r += texture2D(GM_Fog_Map, vec2(texPos0.x, texPos12.y)) * w0.x * w12.y;
-	r += texture2D(GM_Fog_Map, vec2(texPos12.x, texPos12.y)) * w12.x * w12.y;
-	r += texture2D(GM_Fog_Map, vec2(texPos3.x, texPos12.y)) * w3.x * w12.y;
-	r += texture2D(GM_Fog_Map, vec2(texPos0.x, texPos3.y)) * w0.x * w3.y;
-	r += texture2D(GM_Fog_Map, vec2(texPos12.x, texPos3.y)) * w12.x * w3.y;
-	r += texture2D(GM_Fog_Map, vec2(texPos3.x, texPos3.y)) * w3.x * w3.y;
+	for (int j = 0; j < 4; j++)
+	{
+		vec4 row = vec4(0.0);
+		for (int i = 0; i < 4; i++)
+		{
+			row += texture2D(GM_Fog_Map, (texPos1 + vec2(float(i - 1), float(j - 1))) / size) * wx[i];
+		}
+		r += row * wy[j];
+	}
 	return clamp(r, 0.0, 1.2);
 }
 

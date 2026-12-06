@@ -10,7 +10,6 @@ pub struct GL_Addon {
     pub id: &'static str,
     pub label: &'static str,
     pub required: bool,
-    pub default: bool,
 }
 
 pub const GL_Addons: &[GL_Addon] = &[
@@ -18,25 +17,21 @@ pub const GL_Addons: &[GL_Addon] = &[
         id: "GL_Core",
         label: "Gemini Core",
         required: true,
-        default: true,
     },
     GL_Addon {
         id: "GM_Environment",
         label: "Environment",
         required: false,
-        default: true,
     },
     GL_Addon {
         id: "GM_Particles",
         label: "Particles",
         required: true,
-        default: true,
     },
     GL_Addon {
         id: "GM_Races",
         label: "Races",
         required: true,
-        default: true,
     },
 ];
 
@@ -55,7 +50,7 @@ pub fn GL_Addon_Enabled(settings: &GL_Settings, addon: &GL_Addon) -> bool {
             .get(addon.id)
             .filter(|v| GL_Addon_Valid(v))
             .map(|v| v == GL_Value_On)
-            .unwrap_or(addon.default)
+            .unwrap_or(true)
 }
 
 pub fn GL_Addons_Sorted() -> Vec<&'static GL_Addon> {

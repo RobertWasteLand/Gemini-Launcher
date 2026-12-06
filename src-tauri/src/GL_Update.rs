@@ -26,11 +26,6 @@ fn GL_Update_Report(app: &AppHandle, text: &str) {
     GL_Update_Text(app, Some(text));
 }
 
-fn GL_Update_Flag(app: &AppHandle, on: bool) {
-    app.state::<GL_State>().updating.store(on, Ordering::SeqCst);
-    let _ = app.emit(GL_Update_Event, ());
-}
-
 async fn GL_Update_Claim(app: &AppHandle) {
     let state = app.state::<GL_State>();
     loop {
@@ -129,8 +124,8 @@ async fn GL_Update_Install(app: AppHandle, update: Update) {
     match result {
         Ok(()) => app.restart(),
         Err(_) => {
+            app.state::<GL_State>().updating.store(false, Ordering::SeqCst);
             GL_Update_Report(&app, "Update failed. It's offered next time.");
-            GL_Update_Flag(&app, false);
         }
     }
 }

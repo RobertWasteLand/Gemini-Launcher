@@ -20,7 +20,7 @@ uniform float BlurFactor;
 
 #include "GM_Shaders_Common.frag"
 
-uniform vec4 GM_Sun;
+uniform float GM_Sun;
 uniform vec3 GM_Sun_Colour;
 uniform vec3 GM_Fog_Colour;
 uniform float GM_Effects[2];
@@ -239,7 +239,7 @@ vec4 GM_Fog_At(vec2 uv)
 	float up = 1.0 - clamp(p.sp.y / ScreenInfo.y, 0.0, 1.0);
 	vec3 fc = GM_Fog_Colour * (0.9 + 0.14 * up);
 	vec3 sunSoft = mix(GM_Sun_Colour, vec3(GM_Luma(GM_Sun_Colour)), 0.5);
-	fc += sunSoft * GM_Sun.z * 0.086 * (0.5 + 0.5 * up);
+	fc += sunSoft * GM_Sun * 0.086 * (0.5 + 0.5 * up);
 	fc = min(fc, max(GM_Fog_Colour * 1.15, vec3(0.04)));
 	return vec4(fc, (1.0 - exp(-GM_Fog_Density(p.w, p.h))) * 0.88);
 }

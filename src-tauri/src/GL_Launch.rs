@@ -190,7 +190,7 @@ pub fn GL_Game_Launch(app: &AppHandle) -> Result<(), String> {
     let dir = GL_Game_Dir(&s).ok_or("Project Zomboid wasn't found. Use Locate game to choose its folder.")?;
     GL_Steam_Wait(app)?;
 
-    let total = state.memory_total.load(Ordering::SeqCst);
+    let total = state.memory_total;
     let mut plan = GL_Options::GL_Launch_Build(&s, total);
     let active = GL_Addons::GL_Addons_Active(&s);
     let mut loaded: Vec<&'static GL_Addon> = Vec::new();
@@ -206,9 +206,9 @@ pub fn GL_Game_Launch(app: &AppHandle) -> Result<(), String> {
             Err(note) => notes.push(note),
         }
     }
-    if skip && !active.is_empty() {
+    if skip {
         notes.push(GL_Note_Skipped.to_owned());
-    } else if !active.is_empty() {
+    } else {
         match GL_Addons_Prepare(app, &dir, &active) {
             Ok(arg) => {
                 plan.jvm.push(arg);

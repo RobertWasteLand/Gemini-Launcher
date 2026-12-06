@@ -1,3 +1,5 @@
+use serde::Serialize;
+
 use crate::GL_Config::GL_Settings;
 use crate::GL_Memory;
 
@@ -15,6 +17,7 @@ pub struct GL_Option {
     pub author: Option<&'static str>,
 }
 
+#[derive(Serialize)]
 pub struct GL_Choice {
     pub value: String,
     pub label: String,
@@ -139,22 +142,19 @@ pub fn GL_Patch_On(settings: &GL_Settings, id: &str) -> bool {
 
 pub fn GL_Launch_Build(settings: &GL_Settings, total: u64) -> GL_Launch_Plan {
     let memory_option = GL_Option_Find(GL_Option_Memory).expect("memory option");
-    let priority_option = GL_Option_Find(GL_Option_Priority).expect("priority option");
-    let debug_option = GL_Option_Find(GL_Option_Debug).expect("debug option");
-    let fewer_option = GL_Option_Find(GL_Option_Fewer).expect("fewer option");
     let memory = GL_Memory::GL_Memory_Resolve(&GL_Option_Value(settings, memory_option, total), total);
     let mut game = Vec::new();
-    if GL_Option_Value(settings, debug_option, total) == GL_Value_On {
+    if GL_Option_On(settings, GL_Option_Debug) {
         game.push(GL_Arg_Debug.to_owned());
     }
     let mut jvm = vec![GL_Memory::GL_Memory_Arg(memory)];
-    if GL_Option_Value(settings, fewer_option, total) == GL_Value_On {
+    if GL_Option_On(settings, GL_Option_Fewer) {
         jvm.push(GL_Arg_Fewer.to_owned());
     }
     GL_Launch_Plan {
         jvm,
         game,
-        priority: GL_Option_Value(settings, priority_option, total) == GL_Value_On,
+        priority: GL_Option_On(settings, GL_Option_Priority),
         memory,
     }
 }

@@ -9,7 +9,6 @@ layout (location = 5) in float aExternal;
 layout (location = 6) in float aFragDepth;
 
 uniform mat4 ModelViewProjection;
-uniform float GM_Tile_Scale;
 
 out vec4 GM_Shade;
 out float GM_Water_Depth;
@@ -28,8 +27,7 @@ void GM_Water_Vertex(void)
 	GM_Water_Depth = aDepth;
 	GM_Water_Flow = vec2(sin(GM_Water_Open * aFlow), cos(GM_Water_Open * aFlow));
 	GM_Water_Plane = aFragDepth;
-	float ts = GM_Tile_Scale > 0.5 ? GM_Tile_Scale : 2.0;
-	float sx = vertex.x / (32.0 * ts);
-	float sy = vertex.y / (16.0 * ts);
+	float sx = vertex.x / 64.0;
+	float sy = vertex.y / 32.0;
 	GM_World = vec2(sx + sy, sy - sx) * 0.5;
 }

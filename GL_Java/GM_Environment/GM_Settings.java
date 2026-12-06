@@ -17,7 +17,6 @@ final class GM_Settings {
     final boolean bypass;
     final int debug;
     final boolean screen;
-    final boolean depth;
     final boolean field;
     final String failTest;
     private final int[] values;
@@ -36,7 +35,6 @@ final class GM_Settings {
         this.values = values;
         this.failTest = failTest;
         this.screen = bypass || debug > 0 || GM_Any(values, GM_Features.GM_Fog);
-        this.depth = debug > 0 || GM_Any(values, GM_Features.GM_Fog);
         this.field = debug > 0 || GM_Any(values, GM_Features.GM_Water, GM_Features.GM_Fog);
     }
 

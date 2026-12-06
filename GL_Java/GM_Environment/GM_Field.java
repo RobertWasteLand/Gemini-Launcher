@@ -10,7 +10,6 @@ import org.lwjgl.opengl.GL12;
 import org.lwjgl.opengl.GL13;
 import org.lwjgl.opengl.GL20;
 import zombie.characters.IsoPlayer;
-import zombie.core.Core;
 import zombie.core.textures.Texture;
 import zombie.iso.IsoCell;
 import zombie.iso.IsoGridSquare;
@@ -88,7 +87,6 @@ final class GM_Field {
     private static int GM_Loc_Rect = -1;
     private static int GM_Loc_On = -1;
     private static int GM_Loc_Toon = -1;
-    private static int GM_Loc_Tile = -1;
     private static int GM_Loc_Quad = -1;
 
     private GM_Field() {
@@ -293,7 +291,7 @@ final class GM_Field {
                         n++;
                     }
                 }
-                float v = n > 0 ? sum / n - 0.5f : GM_Range;
+                float v = sum / n - 0.5f;
                 c[j * s + i] = touchesLand ? 0.0f : Math.max(0.15f, v);
             }
         }
@@ -437,7 +435,7 @@ final class GM_Field {
                         cornerN++;
                     }
                 }
-                pixels.put((byte) Math.round((cornerN > 0 ? near / cornerN : 0.0f) * 255.0f));
+                pixels.put((byte) Math.round(near / cornerN * 255.0f));
                 pixels.put((byte) 255);
                 float red = 0.0f;
                 float green = 0.0f;
@@ -463,16 +461,10 @@ final class GM_Field {
                         weightSum += weight;
                     }
                 }
-                if (weightSum <= 0.0f) {
-                    weightSum = 1.0f;
-                    red = (GM_Bank.GM_Default >> 16) & 0xFF;
-                    green = (GM_Bank.GM_Default >> 8) & 0xFF;
-                    blue = GM_Bank.GM_Default & 0xFF;
-                }
                 bank.put((byte) Math.round(red / weightSum));
                 bank.put((byte) Math.round(green / weightSum));
                 bank.put((byte) Math.round(blue / weightSum));
-                bank.put((byte) Math.round((cornerN > 0 ? outdoor / (float) cornerN : 1.0f) * 255.0f));
+                bank.put((byte) Math.round(outdoor / (float) cornerN * 255.0f));
             }
         }
         pixels.flip();
@@ -511,7 +503,6 @@ final class GM_Field {
             GM_Loc_Rect = GL20.glGetUniformLocation(program, "GM_Field_Rect");
             GM_Loc_On = GL20.glGetUniformLocation(program, "GM_Field_On");
             GM_Loc_Toon = GL20.glGetUniformLocation(program, "GM_Toon");
-            GM_Loc_Tile = GL20.glGetUniformLocation(program, "GM_Tile_Scale");
             GM_Loc_Quad = GL20.glGetUniformLocation(program, "GM_Shore_Quad");
         }
         if (GM_Loc_On < 0) {
@@ -530,9 +521,6 @@ final class GM_Field {
         GL20.glUniform1f(GM_Loc_On, current != null ? 1.0f : 0.0f);
         if (GM_Loc_Toon >= 0) {
             GL20.glUniform1f(GM_Loc_Toon, toon);
-        }
-        if (GM_Loc_Tile >= 0) {
-            GL20.glUniform1f(GM_Loc_Tile, Core.tileScale);
         }
     }
 

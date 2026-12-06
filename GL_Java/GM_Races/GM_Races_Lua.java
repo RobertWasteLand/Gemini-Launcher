@@ -18,12 +18,8 @@ public final class GM_Races_Lua {
         }
     }
 
-    @LuaMethod(name = "GM_Race_Dump", global = true)
-    public Object GM_Race_Dump(Object... args) {
-        try {
-            return GM_Races_Dump.GM_Start();
-        } catch (Throwable t) {
-            return null;
-        }
+    @LuaMethod(name = "GM_Race_Version", global = true)
+    public Object GM_Race_Version(Object... args) {
+        return GM_Races.GM_Is_Off() ? null : Double.valueOf(GM_Races.GM_Version);
     }
 }

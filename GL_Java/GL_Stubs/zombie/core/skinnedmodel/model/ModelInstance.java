@@ -14,6 +14,10 @@ public class ModelInstance {
         return null;
     }
 
+    public zombie.core.skinnedmodel.visual.ItemVisual getItemVisual() {
+        return null;
+    }
+
     public zombie.scripting.objects.ModelAttachment getAttachmentById(String id) {
         return null;
     }

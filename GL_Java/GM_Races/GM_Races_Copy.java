@@ -31,6 +31,7 @@ final class GM_Races_Copy {
     static final float GM_Fit_Most = 0.02f;
     static final float GM_Paired = 0.85f;
     static final float GM_Uv_Near = 0.01f;
+    static final float GM_Weight_Least = 0.01f;
     static final int GM_Clear_Alpha = 128;
     static final int GM_Work = 27;
     static final float GM_Cell = 0.02f;
@@ -220,9 +221,6 @@ final class GM_Races_Copy {
     }
 
     static void GM_Masks_Load() {
-        if (GM_Masks != null) {
-            return;
-        }
         GM_Mask[] masks = new GM_Mask[2];
         for (int sex = 0; sex < 2; sex++) {
             try {
@@ -276,8 +274,10 @@ final class GM_Races_Copy {
             ModelManager manager = ModelManager.instance;
             Object copy;
             if (model == manager.maleModel || model == manager.femaleModel) {
-                GM_Fit fit = GM_Fit_Of(rig.race, model == manager.femaleModel ? 1 : 0);
-                copy = fit == null ? null : fit.body;
+                Object body = GM_Body_Of(rig.race, model == manager.femaleModel ? 1 : 0);
+                copy = body instanceof GM_Fit fit ? fit.body : body instanceof GM_Races_Cover.GM_Extra extra && !GM_Races_Cover.GM_Covered(extra, data) ? extra.body : null;
+            } else if (!rig.race.fit) {
+                copy = null;
             } else if (model.isStatic) {
                 copy = GM_Limb(rig.race, rig.sex, data);
             } else {
@@ -289,12 +289,9 @@ final class GM_Races_Copy {
                 GM_Swapped_Vb = mesh.vb;
                 mesh.vb = vb;
             }
-            if (GM_Races_Dump.GM_On()) {
-                GM_Races_Dump.GM_Part(data, rig, copy instanceof VertexBufferObject ? GM_Swapped_Vb : null);
-            }
         } catch (Throwable t) {
             GM_Put_Back();
-            GM_Races.GM_Off("the dwarf mesh failed (" + t + ")");
+            GM_Races.GM_Off("the race mesh failed (" + t + ")");
         }
     }
 
@@ -320,7 +317,11 @@ final class GM_Races_Copy {
         byRace.put(which, copy);
     }
 
-    private static GM_Fit GM_Fit_Of(GM_Races_Race race, int sex) throws ReflectiveOperationException {
+    private static GM_Fit GM_Fit_Of(GM_Races_Race race, int sex) {
+        return GM_Body_Of(race, sex) instanceof GM_Fit fit ? fit : null;
+    }
+
+    private static Object GM_Body_Of(GM_Races_Race race, int sex) {
         String which = race.bodyKey[sex];
         ModelManager manager = ModelManager.instance;
         Model human = sex == 1 ? manager.femaleModel : manager.maleModel;
@@ -329,27 +330,39 @@ final class GM_Races_Copy {
         }
         Object cached = GM_Cached(human.mesh.vb, which);
         if (cached != null) {
-            return cached instanceof GM_Fit fit ? fit : null;
+            return cached == GM_None ? null : cached;
         }
         if (!dwarf.isReady() || dwarf.mesh == null || dwarf.mesh.vb == null || !(dwarf.tag instanceof SkinningData)) {
             return null;
         }
         long start = System.nanoTime();
-        GM_Fit fit = GM_Fit_Build(race, sex, human, dwarf);
-        GM_Keep(human.mesh.vb, which, fit == null ? GM_None : fit);
-        GM_Count(start, race.name + " body", fit);
-        return fit;
+        Object built;
+        try {
+            built = GM_Body_Build(race, sex, human, dwarf);
+        } catch (Throwable t) {
+            GM_Races.GM_Note(race.name, "the " + GM_Races_Race.GM_Sexes[sex] + " body " + race.body[sex] + " failed (" + t + "), so it draws with the human body");
+            built = null;
+        }
+        GM_Keep(human.mesh.vb, which, built == null ? GM_None : built);
+        GM_Count(start, race.name + " body", built);
+        return built;
     }
 
-    private static GM_Fit GM_Fit_Build(GM_Races_Race race, int sex, Object humanModel, Object dwarfModel) throws ReflectiveOperationException {
+    private static Object GM_Body_Build(GM_Races_Race race, int sex, Object humanModel, Object dwarfModel) throws ReflectiveOperationException {
         Model human = (Model) humanModel;
         Model dwarf = (Model) dwarfModel;
         SkinningData humanBones = (SkinningData) human.tag;
         SkinningData dwarfBones = (SkinningData) dwarf.tag;
+        String body = "the " + GM_Races_Race.GM_Sexes[sex] + " body " + race.body[sex];
         GM_Mesh h = GM_Read(human.mesh.vb);
         GM_Mesh d = GM_Read(dwarf.mesh.vb);
         if (h == null || d == null || h.uv < 0 || d.uv < 0 || d.index < 0 || d.weight < 0) {
-            GM_Races.GM_Note(race.name, "the body cannot be read back");
+            GM_Races.GM_Note(race.name, body + " cannot be read back, so it draws with the human body");
+            return null;
+        }
+        int weightless = GM_Weightless(GM_Points(d, d.weight, 4));
+        if (weightless > 0) {
+            GM_Races.GM_Note(race.name, body + " has " + weightless + " points without bone weights, so it draws with the human body");
             return null;
         }
         float[] hp = GM_Points(h, h.position, 3);
@@ -358,24 +371,26 @@ final class GM_Races_Copy {
         float[] du = GM_Points(d, d.uv, 2);
         int[] pair = null;
         boolean flip = false;
+        int best = 0;
         for (int f = 0; f < 2 && pair == null; f++) {
             int[] tried = GM_Pair(hu, du, f == 1);
             int found = 0;
             for (int k : tried) {
                 found += k >= 0 ? 1 : 0;
             }
+            best = Math.max(best, found);
             if (found >= GM_Paired * h.count) {
                 pair = tried;
                 flip = f == 1;
             }
         }
         if (pair == null) {
-            GM_Races.GM_Note(race.name, "the body's UVs do not match the game's body");
+            GM_Races.GM_Note(race.name, body + " pairs only " + best + " of the game body's " + h.count + " points by UV, so it draws with the human body");
             return null;
         }
-        float[] fit = GM_Fit_Axes(hp, dp, pair);
-        if (fit == null || fit[12] > GM_Fit_Most) {
-            GM_Races.GM_Note(race.name, "the body does not line up with the game's body");
+        float[] fit = GM_Fit_Axes(hp, dp, pair, !race.fit);
+        if (fit[12] > GM_Fit_Most) {
+            GM_Races.GM_Note(race.name, body + " does not line up with the game's body, so it draws with the human body");
             return null;
         }
         String[] dwarfNames = GM_Races_Shape.GM_Names(dwarfBones, dwarfBones.boneOffset.size());
@@ -404,7 +419,7 @@ final class GM_Races_Copy {
                 Integer to = name == null ? null : humanBones.boneIndices.get(name);
                 if (to == null) {
                     if (weight > 0) {
-                        GM_Races.GM_Note(race.name, "the body is weighted to a bone the game's skeleton lacks (" + name + ")");
+                        GM_Races.GM_Note(race.name, body + " is weighted to a bone the game's skeleton lacks (" + name + "), so it draws with the human body");
                         return null;
                     }
                     to = 0;
@@ -419,6 +434,9 @@ final class GM_Races_Copy {
                 elements[t + 1] = elements[t + 2];
                 elements[t + 2] = keep;
             }
+        }
+        if (!race.fit) {
+            return GM_Races_Cover.GM_Extra_Build(GM_Upload(d, elements), race.bodyKey[sex], race.name + " " + GM_Races_Race.GM_Sexes[sex], humanBones, hp, h.elements, GM_Races_Cover.GM_Head_Weights(h, humanBones), GM_Points(d, d.position, 3), elements);
         }
         float[] moved = new float[pair.length * 3];
         for (int i = 0; i < pair.length; i++) {
@@ -524,6 +542,16 @@ final class GM_Races_Copy {
             d.GM_Set(i, d.position, 1, y);
             d.GM_Set(i, d.position, 2, z);
         }
+    }
+
+    static int GM_Weightless(float[] weights) {
+        int count = 0;
+        for (int v = 0; v + 3 < weights.length; v += 4) {
+            if (weights[v] + weights[v + 1] + weights[v + 2] + weights[v + 3] < GM_Weight_Least) {
+                count++;
+            }
+        }
+        return count;
     }
 
     static float GM_Panel_Want(float human, float now) {
@@ -671,24 +699,9 @@ final class GM_Races_Copy {
         if (m == null || m.index < 0 || m.weight < 0) {
             return null;
         }
-        float[] itemOff = GM_Races_Shape.GM_Offsets_Build(itemBones);
-        float[] humanOff = GM_Races_Shape.GM_Offsets_Build(humanBones);
-        int nj = itemOff.length / 16;
-        float[] toBody = new float[nj * 16];
-        float[] bind = new float[16];
+        float[] toBody = GM_To_Body(itemBones, humanBones);
+        int nj = toBody.length / 16;
         String[] itemNames = GM_Races_Shape.GM_Names(itemBones, nj);
-        for (int j = 0; j < nj; j++) {
-            Integer b = itemNames[j] == null ? null : humanBones.boneIndices.get(itemNames[j]);
-            if (b == null || b * 16 + 16 > humanOff.length) {
-                toBody[j * 16] = 1;
-                toBody[j * 16 + 5] = 1;
-                toBody[j * 16 + 10] = 1;
-                toBody[j * 16 + 15] = 1;
-                continue;
-            }
-            GM_Races_Rig.GM_Invert(humanOff, b * 16, bind, 0);
-            GM_Races_Rig.GM_Multiply(bind, 0, itemOff, j * 16, toBody, j * 16);
-        }
         float[] point = new float[3];
         float[] weights = new float[4];
         int[] bones = new int[4];
@@ -830,6 +843,13 @@ final class GM_Races_Copy {
     }
 
     static float GM_Cloth_Move(float[] toBody, int nj, float[] weights, int[] bones, GM_Fit fit, float[] point, float[] work) {
+        if (!GM_Blend(toBody, nj, weights, bones, point, work)) {
+            return -1;
+        }
+        return GM_Shift(work[0], work[1], work[2], fit, point, work);
+    }
+
+    static boolean GM_Blend(float[] toBody, int nj, float[] weights, int[] bones, float[] point, float[] work) {
         float x = point[0];
         float y = point[1];
         float z = point[2];
@@ -853,12 +873,12 @@ final class GM_Races_Copy {
             total += w;
         }
         if (total <= 0) {
-            return -1;
+            return false;
         }
         for (int a = 0; a < 12; a++) {
             work[a] /= total;
         }
-        return GM_Shift(work[0], work[1], work[2], fit, point, work);
+        return true;
     }
 
     static float GM_Shift(float x, float y, float z, GM_Fit fit, float[] point, float[] work) {
@@ -876,7 +896,7 @@ final class GM_Races_Copy {
         AnimatedModel.AnimatedModelInstanceRenderData d = (AnimatedModel.AnimatedModelInstanceRenderData) data;
         Model item = d.modelInstance.model;
         String which = race.bodyKey[sex];
-        if (which == null || d.parent == null || d.parent.modelInstance == null) {
+        if (which == null || d.parent.modelInstance == null) {
             return null;
         }
         Object cached = GM_Cached(item.mesh.vb, which);
@@ -888,7 +908,7 @@ final class GM_Races_Copy {
             return null;
         }
         long start = System.nanoTime();
-        float[] place = GM_Place(d.parent.modelInstance, d.modelInstance, fit.humanBones);
+        float[] place = GM_Place(d.parent.modelInstance, d.modelInstance, fit.humanBones, GM_Limbs);
         Object copy = place == null ? null : GM_Limb_Build(item.mesh.vb, place, fit);
         GM_Keep(item.mesh.vb, which, copy == null ? GM_None : copy);
         if (place != null) {
@@ -897,7 +917,7 @@ final class GM_Races_Copy {
         return copy;
     }
 
-    private static float[] GM_Place(Object parentInstance, Object itemInstance, Object humanSkinning) {
+    static float[] GM_Place(Object parentInstance, Object itemInstance, Object humanSkinning, Set<String> only) {
         ModelInstance parent = (ModelInstance) parentInstance;
         ModelInstance mi = (ModelInstance) itemInstance;
         SkinningData bones = (SkinningData) humanSkinning;
@@ -907,7 +927,7 @@ final class GM_Races_Copy {
         }
         String bone = onParent == null ? mi.parentBoneName : onParent.getBone();
         Integer b = bone == null ? null : bones.boneIndices.get(bone);
-        if (b == null || !GM_Limbs.contains(GM_Races_Race.GM_Short(bone)) || b >= bones.boneOffset.size()) {
+        if (b == null || only != null && !only.contains(GM_Races_Race.GM_Short(bone)) || b >= bones.boneOffset.size()) {
             return null;
         }
         Matrix4f local = new Matrix4f();
@@ -1272,29 +1292,20 @@ final class GM_Races_Copy {
         return all;
     }
 
-    static float[] GM_Fit_Axes(float[] h, float[] d, int[] pair) {
+    static float[] GM_Fit_Axes(float[] h, float[] d, int[] pair, boolean middle) {
         float[] best = null;
         int count = 0;
         for (int k : pair) {
             count += k >= 0 ? 1 : 0;
         }
         float[] moves = new float[count];
+        float[] apart = new float[count * 3];
+        float[] shift = new float[3];
         for (float[] m : GM_All_Axes()) {
-            float sx = 0;
-            float sy = 0;
-            float sz = 0;
-            for (int i = 0; i < pair.length; i++) {
-                int k = pair[i];
-                if (k < 0) {
-                    continue;
-                }
-                sx += h[i * 3] - (m[0] * d[k * 3] + m[1] * d[k * 3 + 1] + m[2] * d[k * 3 + 2]);
-                sy += h[i * 3 + 1] - (m[3] * d[k * 3] + m[4] * d[k * 3 + 1] + m[5] * d[k * 3 + 2]);
-                sz += h[i * 3 + 2] - (m[6] * d[k * 3] + m[7] * d[k * 3 + 1] + m[8] * d[k * 3 + 2]);
-            }
-            sx /= count;
-            sy /= count;
-            sz /= count;
+            GM_Fit_Offset(h, d, pair, m, middle, apart, shift);
+            float sx = shift[0];
+            float sy = shift[1];
+            float sz = shift[2];
             int at = 0;
             for (int i = 0; i < pair.length; i++) {
                 int k = pair[i];
@@ -1314,6 +1325,40 @@ final class GM_Races_Copy {
             }
         }
         return best;
+    }
+
+    static void GM_Fit_Offset(float[] h, float[] d, int[] pair, float[] m, boolean middle, float[] apart, float[] shift) {
+        int count = apart.length / 3;
+        float sx = 0;
+        float sy = 0;
+        float sz = 0;
+        int at = 0;
+        for (int i = 0; i < pair.length; i++) {
+            int k = pair[i];
+            if (k < 0) {
+                continue;
+            }
+            float dx = h[i * 3] - (m[0] * d[k * 3] + m[1] * d[k * 3 + 1] + m[2] * d[k * 3 + 2]);
+            float dy = h[i * 3 + 1] - (m[3] * d[k * 3] + m[4] * d[k * 3 + 1] + m[5] * d[k * 3 + 2]);
+            float dz = h[i * 3 + 2] - (m[6] * d[k * 3] + m[7] * d[k * 3 + 1] + m[8] * d[k * 3 + 2]);
+            sx += dx;
+            sy += dy;
+            sz += dz;
+            apart[at] = dx;
+            apart[count + at] = dy;
+            apart[count * 2 + at] = dz;
+            at++;
+        }
+        if (!middle) {
+            shift[0] = sx / count;
+            shift[1] = sy / count;
+            shift[2] = sz / count;
+            return;
+        }
+        for (int a = 0; a < 3; a++) {
+            Arrays.sort(apart, a * count, (a + 1) * count);
+            shift[a] = apart[a * count + count / 2];
+        }
     }
 
     static int[] GM_Pair(float[] humanUv, float[] dwarfUv, boolean flip) {
@@ -1344,6 +1389,30 @@ final class GM_Races_Copy {
             }
         }
         return out;
+    }
+
+    static float[] GM_To_Body(Object itemSkinning, Object humanSkinning) {
+        SkinningData itemBones = (SkinningData) itemSkinning;
+        SkinningData humanBones = (SkinningData) humanSkinning;
+        float[] itemOff = GM_Races_Shape.GM_Offsets_Build(itemBones);
+        float[] humanOff = GM_Races_Shape.GM_Offsets_Build(humanBones);
+        int nj = itemOff.length / 16;
+        float[] toBody = new float[nj * 16];
+        float[] bind = new float[16];
+        String[] itemNames = GM_Races_Shape.GM_Names(itemBones, nj);
+        for (int j = 0; j < nj; j++) {
+            Integer b = itemNames[j] == null ? null : humanBones.boneIndices.get(itemNames[j]);
+            if (b == null || b * 16 + 16 > humanOff.length) {
+                toBody[j * 16] = 1;
+                toBody[j * 16 + 5] = 1;
+                toBody[j * 16 + 10] = 1;
+                toBody[j * 16 + 15] = 1;
+                continue;
+            }
+            GM_Races_Rig.GM_Invert(humanOff, b * 16, bind, 0);
+            GM_Races_Rig.GM_Multiply(bind, 0, itemOff, j * 16, toBody, j * 16);
+        }
+        return toBody;
     }
 
     static GM_Mesh GM_Read(Object vb) throws ReflectiveOperationException {
