@@ -87,7 +87,7 @@ fn GL_Temp_Path(target: &Path) -> PathBuf {
     PathBuf::from(temp)
 }
 
-fn GL_File_Place(source: &Path, target: &Path) -> io::Result<()> {
+pub fn GL_File_Place(source: &Path, target: &Path) -> io::Result<()> {
     if let Some(parent) = target.parent() {
         fs::create_dir_all(parent)?;
     }

@@ -3,6 +3,7 @@ use std::process::{Child, Command, Stdio};
 
 use sysinfo::{ProcessRefreshKind, ProcessesToUpdate, System};
 
+use crate::GL_ReShade::GL_ReShade_Env;
 use crate::GL_Steam::{GL_Game_Exe, GL_Steam_Signed};
 
 fn GL_Process_Find(names: &[&str]) -> bool {
@@ -70,7 +71,7 @@ pub fn GL_Link_Open(_url: &str) -> std::io::Result<()> {
     Err(std::io::Error::from(std::io::ErrorKind::Unsupported))
 }
 
-pub fn GL_Game_Spawn(dir: &Path, args: &[String], priority: bool) -> std::io::Result<Child> {
+pub fn GL_Game_Spawn(dir: &Path, args: &[String], priority: bool, reshade: Option<&Path>) -> std::io::Result<Child> {
     let mut cmd = Command::new(dir.join(GL_Game_Exe));
     cmd.current_dir(dir)
         .args(args)
@@ -78,6 +79,9 @@ pub fn GL_Game_Spawn(dir: &Path, args: &[String], priority: bool) -> std::io::Re
         .stdin(Stdio::null())
         .stdout(Stdio::null())
         .stderr(Stdio::null());
+    if let Some(base) = reshade {
+        cmd.env(GL_ReShade_Env, base);
+    }
     GL_Process_Detach(&mut cmd, priority);
     cmd.spawn()
 }

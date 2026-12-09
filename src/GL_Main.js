@@ -13,7 +13,11 @@ const GL_Live_Timeout = 10000;
 const GL_Tab_Key = "GL_Tab";
 const GL_Patches_Switch = "GL_Patches";
 const GL_Addon_Options = [GL_Patches_Switch];
-const GL_Environment_Options = ["GM_Particles_Fewer"];
+const GL_Environment_Groups = [
+  ["Particles", ["GM_Particles_Fewer"]],
+  ["ReShade", ["GL_ReShade"]],
+];
+const GL_Environment_Options = GL_Environment_Groups.flatMap(([, ids]) => ids);
 const GL_Patch_Options = ["GL_Fixes", "GL_Patcher"];
 const GL_Placed_Options = [...GL_Addon_Options, ...GL_Environment_Options, ...GL_Patch_Options];
 
@@ -174,11 +178,13 @@ function GL_Environment_Render(status) {
     }
     groups.get(feature.group).append(feature.kind === "slider" ? GL_Feature_Slider(feature) : GL_Feature_Switch(feature));
   }
-  const particles = GL_Options_Pick(status, GL_Environment_Options);
-  if (particles.length) {
-    const group = GL_Group_Make("Particles", "GL_Group");
-    group.append(...particles.map(GL_Option_Toggle));
-    list.append(group);
+  for (const [name, ids] of GL_Environment_Groups) {
+    const options = GL_Options_Pick(status, ids);
+    if (options.length) {
+      const group = GL_Group_Make(name, "GL_Group");
+      group.append(...options.map(GL_Option_Toggle));
+      list.append(group);
+    }
   }
   const environment = GL_Element_Get("GL_Environment");
   environment.classList.toggle("GL_Disabled", !status.featuresOn);

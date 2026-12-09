@@ -36,6 +36,7 @@ pub const GL_Option_Debug: &str = "GL_Debug";
 pub const GL_Arg_Debug: &str = "-debug";
 pub const GL_Option_Fewer: &str = "GM_Particles_Fewer";
 pub const GL_Arg_Fewer: &str = "-DGM_Particles_Fewer=true";
+pub const GL_Option_ReShade: &str = "GL_ReShade";
 pub const GL_Option_Patches: &str = "GL_Patches";
 pub const GL_Option_Fixes: &str = "GL_Fixes";
 pub const GL_Option_Patcher: &str = "GL_Patcher";
@@ -71,6 +72,13 @@ pub const GL_Options: &[GL_Option] = &[
         kind: GL_Option_Kind::Toggle,
         default: GL_Value_Off,
         author: None,
+    },
+    GL_Option {
+        id: GL_Option_ReShade,
+        label: "ReShade",
+        kind: GL_Option_Kind::Toggle,
+        default: GL_Value_On,
+        author: Some("crosire"),
     },
     GL_Option {
         id: GL_Option_Patches,

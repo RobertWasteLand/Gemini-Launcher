@@ -11,6 +11,7 @@ mod GL_Memory;
 mod GL_Options;
 mod GL_Patcher;
 mod GL_Process;
+mod GL_ReShade;
 mod GL_Steam;
 mod GL_Update;
 mod GL_Vdf;

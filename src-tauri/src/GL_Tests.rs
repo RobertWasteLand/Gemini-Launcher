@@ -10,7 +10,7 @@ use zip::ZipWriter;
 use crate::GL_Addons::{GL_Addon, GL_Addon_Enabled, GL_Addon_Find, GL_Addon_Jar, GL_Addons, GL_Addons_Active, GL_Addons_Sorted, GL_Media_Folder};
 use crate::GL_Buddy::{
     GL_Buddy_Arg, GL_Buddy_Clean, GL_Buddy_Files, GL_Buddy_Prepare, GL_Hash_Bytes, GL_Hash_File, GL_Key, GL_Media_Folders, GL_Reason_Configured,
-    GL_Reason_Foreign, GL_Reason_Long,
+    GL_Reason_Damaged, GL_Reason_Foreign, GL_Reason_Long,
 };
 use crate::GL_Config::{GL_App_Identifier, GL_Settings};
 use crate::GL_Fixes::{
@@ -23,11 +23,15 @@ use crate::GL_Features::{
 };
 use crate::GL_Memory::{GL_Memory_Auto, GL_Memory_Choices, GL_Memory_Limit, GL_Memory_Match, GL_Memory_Parse, GL_Memory_Resolve};
 use crate::GL_Options::{
-    GL_Arg_Debug, GL_Arg_Fewer, GL_Launch_Build, GL_Option_Debug, GL_Option_Fewer, GL_Option_Find, GL_Option_Fixes, GL_Option_Memory, GL_Option_Patcher,
-    GL_Option_Patches, GL_Option_Priority, GL_Value_Off, GL_Value_On,
+    GL_Arg_Debug, GL_Arg_Fewer, GL_Launch_Build, GL_Option_Debug, GL_Option_Fewer, GL_Option_Find, GL_Option_Fixes, GL_Option_Memory, GL_Option_On,
+    GL_Option_Patcher, GL_Option_Patches, GL_Option_Priority, GL_Option_ReShade, GL_Value_Off, GL_Value_On,
 };
 use crate::GL_Patcher::{GL_Patcher_Apply, GL_Patcher_On, GL_Patcher_Plan, GL_Patcher_Read};
 use crate::GL_Process::{GL_Game_Args, GL_Link_Valid};
+use crate::GL_ReShade::{
+    GL_ReShade_Dll, GL_ReShade_Dll_Sha, GL_ReShade_Folder, GL_ReShade_Ini, GL_ReShade_Main, GL_ReShade_Player, GL_ReShade_Prepare, GL_ReShade_Remove,
+    GL_Reason_ReShade_Foreign,
+};
 use crate::GL_Steam::{GL_Steam_Installdir, GL_Steam_Libraries};
 use crate::GL_Update::{GL_Text_From_Both, GL_Text_From_Fixes, GL_Text_From_Gemini, GL_Update_From_Text};
 use crate::GL_Vdf::{GL_Vdf_Parse, GL_Vdf_Value};
@@ -180,7 +184,7 @@ fn GL_Test_Particles_Addon() {
     assert!(addon.required);
     assert_eq!(addon.label, "Particles");
     let ids: Vec<&str> = GL_Addons.iter().map(|a| a.id).collect();
-    assert_eq!(ids, ["GL_Core", "GM_Environment", "GM_Particles", "GM_Races"]);
+    assert_eq!(ids, ["GL_Core", "GM_Environment", "GM_Particles", "GM_Races", "GM_Skeletons"]);
 }
 
 #[test]
@@ -188,6 +192,13 @@ fn GL_Test_Races_Addon() {
     let addon = GL_Addon_Find("GM_Races").expect("races addon");
     assert!(addon.required);
     assert_eq!(addon.label, "Races");
+}
+
+#[test]
+fn GL_Test_Skeletons_Addon() {
+    let addon = GL_Addon_Find("GM_Skeletons").expect("skeletons addon");
+    assert!(addon.required);
+    assert_eq!(addon.label, "Skeletons");
 }
 
 #[test]
@@ -260,6 +271,10 @@ fn GL_Test_Bundle_Files() {
     for file in GL_Buddy_Files {
         assert_eq!(GL_Hash_File(&bundle.join(file.name)).unwrap(), file.sha256, "{}", file.name);
     }
+    let reshade = bundle.join(GL_ReShade_Folder);
+    assert_eq!(GL_Hash_File(&reshade.join(GL_ReShade_Dll)).unwrap(), GL_ReShade_Dll_Sha);
+    assert!(reshade.join(GL_ReShade_Main).is_file());
+    assert!(reshade.join("ReShade_LICENSE.txt").is_file());
     for addon in GL_Addons {
         assert!(bundle.join(GL_Addon_Jar(addon)).is_file(), "{}", addon.id);
     }
@@ -920,4 +935,111 @@ fn GL_Test_Link_Valid() {
         let url = line.split('|').nth(1).map(str::trim).unwrap_or_default();
         assert!(GL_Link_Valid(url), "{line}");
     }
+}
+
+#[test]
+fn GL_Test_ReShade_Option() {
+    let option = GL_Option_Find(GL_Option_ReShade).expect("reshade option");
+    assert_eq!(option.label, "ReShade");
+    assert_eq!(option.default, GL_Value_On);
+    assert_eq!(option.author, Some("crosire"));
+    let mut settings = GL_Settings::default();
+    assert!(GL_Option_On(&settings, GL_Option_ReShade));
+    settings.options.insert(GL_Option_Patches.to_owned(), GL_Value_Off.to_owned());
+    assert!(GL_Option_On(&settings, GL_Option_ReShade));
+    settings.options.insert(GL_Option_ReShade.to_owned(), GL_Value_Off.to_owned());
+    assert!(!GL_Option_On(&settings, GL_Option_ReShade));
+}
+
+#[test]
+fn GL_Test_ReShade_Preset() {
+    let preset = include_str!("../../GL_ReShade/Gemini_Main.ini");
+    let shaders = GL_Test_Bundle().join(GL_ReShade_Folder).join("Shaders");
+    let techniques = preset.lines().find_map(|line| line.strip_prefix("Techniques=")).unwrap();
+    for technique in techniques.split(',') {
+        let (_, file) = technique.split_once('@').unwrap();
+        assert!(shaders.join(file).is_file(), "{technique}");
+        assert!(preset.contains(&format!("[{file}]")), "{technique}");
+    }
+}
+
+#[test]
+fn GL_Test_ReShade_Prepare() {
+    let root = GL_Test_Dir("ReShade");
+    let bundle = root.join("bundle");
+    let source = bundle.join(GL_ReShade_Folder);
+    let game = root.join("game");
+    let base = root.join("base");
+    fs::create_dir_all(&game).unwrap();
+    for (name, text) in [(GL_ReShade_Dll, "dll"), (GL_ReShade_Main, "main"), ("Shaders/A.fx", "fx"), ("Textures/B.png", "png")] {
+        let path = source.join(name);
+        fs::create_dir_all(path.parent().unwrap()).unwrap();
+        fs::write(path, text).unwrap();
+    }
+    let sha = GL_Hash_Bytes(b"dll");
+    let proxy = game.join("opengl32.dll");
+    let mut installed = BTreeMap::new();
+
+    assert_eq!(
+        GL_ReShade_Prepare(&bundle, &GL_Hash_Bytes(b"other"), &game, &base, &mut installed, |_| Ok(())),
+        Err(GL_Reason_Damaged.to_owned())
+    );
+    assert!(!base.exists());
+    assert_eq!(
+        GL_ReShade_Prepare(&bundle, &sha, &game, &base, &mut installed, |_| Err("disk".to_owned())),
+        Err("disk".to_owned())
+    );
+    assert!(installed.is_empty());
+    assert!(!proxy.exists());
+
+    let mut saved = BTreeMap::new();
+    GL_ReShade_Prepare(&bundle, &sha, &game, &base, &mut installed, |record| {
+        saved = record.clone();
+        Ok(())
+    })
+    .unwrap();
+    assert_eq!(saved, installed);
+    assert_eq!(installed.get(&GL_Key(&proxy)), Some(&sha));
+    assert_eq!(fs::read_to_string(&proxy).unwrap(), "dll");
+    assert_eq!(fs::read_to_string(base.join("Shaders/A.fx")).unwrap(), "fx");
+    assert_eq!(fs::read_to_string(base.join("Textures/B.png")).unwrap(), "png");
+    assert_eq!(fs::read_to_string(base.join(GL_ReShade_Player)).unwrap(), "main");
+    assert!(fs::read_to_string(base.join(GL_ReShade_Ini)).unwrap().contains("PresetPath=.\\Gemini_Player.ini"));
+    assert!(!base.join(GL_ReShade_Dll).exists());
+
+    fs::write(base.join(GL_ReShade_Player), "mine").unwrap();
+    fs::write(base.join(GL_ReShade_Ini), "PresetPath=.\\Mine.ini").unwrap();
+    fs::write(source.join(GL_ReShade_Main), "main 2").unwrap();
+    let before = installed.clone();
+    GL_ReShade_Prepare(&bundle, &sha, &game, &base, &mut installed, |_| Err("disk".to_owned())).unwrap();
+    assert_eq!(installed, before);
+    assert_eq!(fs::read_to_string(base.join(GL_ReShade_Main)).unwrap(), "main 2");
+    assert_eq!(fs::read_to_string(base.join(GL_ReShade_Player)).unwrap(), "mine");
+    assert_eq!(fs::read_to_string(base.join(GL_ReShade_Ini)).unwrap(), "PresetPath=.\\Mine.ini");
+
+    GL_ReShade_Remove(&game, &mut installed);
+    assert!(installed.is_empty());
+    assert!(!proxy.exists());
+    GL_ReShade_Prepare(&bundle, &sha, &game, &base, &mut installed, |_| Ok(())).unwrap();
+    GL_Buddy_Clean(&mut installed);
+    assert!(installed.is_empty());
+    assert!(!proxy.exists());
+
+    fs::write(&proxy, "dll").unwrap();
+    GL_ReShade_Prepare(&bundle, &sha, &game, &base, &mut installed, |_| Err("disk".to_owned())).unwrap();
+    assert!(installed.is_empty());
+    GL_ReShade_Remove(&game, &mut installed);
+    assert_eq!(fs::read_to_string(&proxy).unwrap(), "dll");
+
+    fs::write(&proxy, "his").unwrap();
+    assert_eq!(
+        GL_ReShade_Prepare(&bundle, &sha, &game, &base, &mut installed, |_| Ok(())),
+        Err(GL_Reason_ReShade_Foreign.to_owned())
+    );
+    assert!(installed.is_empty());
+    installed.insert(GL_Key(&proxy), sha.clone());
+    GL_ReShade_Remove(&game, &mut installed);
+    assert!(installed.is_empty());
+    assert_eq!(fs::read_to_string(&proxy).unwrap(), "his");
+    let _ = fs::remove_dir_all(&root);
 }

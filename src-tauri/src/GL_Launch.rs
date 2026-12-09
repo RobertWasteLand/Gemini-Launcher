@@ -1,4 +1,4 @@
-use std::path::Path;
+use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::Arc;
 use std::time::{Duration, Instant, SystemTime};
@@ -8,7 +8,7 @@ use tauri::{AppHandle, Emitter, Manager};
 use crate::GL_Addons::GL_Addon;
 use crate::GL_Config::GL_Settings;
 use crate::GL_Fixes::{GL_Fixes_Choice, GL_Fixes_Jar_Sha, GL_Fixes_Zip_Sha};
-use crate::{GL_Addons, GL_Buddy, GL_Config, GL_Fixes, GL_Memory, GL_Options, GL_Patcher, GL_Process, GL_Steam};
+use crate::{GL_Addons, GL_Buddy, GL_Config, GL_Fixes, GL_Memory, GL_Options, GL_Patcher, GL_Process, GL_ReShade, GL_Steam};
 use crate::{GL_Cfg_Update, GL_Game_Dir, GL_Settings_Change, GL_Settings_Snapshot, GL_State};
 
 const GL_Steam_Timeout: Duration = Duration::from_secs(120);
@@ -148,6 +148,27 @@ fn GL_Fixes_Prepare(app: &AppHandle, dir: &Path, s: &GL_Settings, total: u64) ->
     }
 }
 
+fn GL_ReShade_Prepare(app: &AppHandle, dir: &Path) -> Result<PathBuf, String> {
+    let state = app.state::<GL_State>();
+    let (Some(bundle), Some(config)) = (state.bundle_dir.clone(), GL_Config::GL_Config_Dir()) else {
+        return Err(GL_Buddy::GL_Reason_Damaged.to_owned());
+    };
+    let base = config.join(GL_ReShade::GL_ReShade_Folder);
+    let mut installed = GL_Settings_Snapshot(&state).installed;
+    GL_ReShade::GL_ReShade_Prepare(&bundle, GL_ReShade::GL_ReShade_Dll_Sha, dir, &base, &mut installed, |record| {
+        GL_Settings_Change(app, |s| s.installed = record.clone())
+            .map_err(|e| format!("couldn't save the launcher's settings ({e})"))
+    })?;
+    Ok(base)
+}
+
+fn GL_ReShade_Clear(app: &AppHandle, dir: &Path) {
+    let key = GL_Buddy::GL_Key(&dir.join(GL_ReShade::GL_ReShade_Proxy));
+    if GL_Settings_Snapshot(&app.state::<GL_State>()).installed.contains_key(&key) {
+        let _ = GL_Settings_Change(app, |s| GL_ReShade::GL_ReShade_Remove(dir, &mut s.installed));
+    }
+}
+
 fn GL_Patcher_Prepare(app: &AppHandle, s: &GL_Settings) -> Result<(), String> {
     let Some(path) = GL_Config::GL_Game_Options_Path() else {
         return Ok(());
@@ -220,9 +241,19 @@ pub fn GL_Game_Launch(app: &AppHandle) -> Result<(), String> {
             Err(reason) => notes.push(format!("Addons are off: {reason}.")),
         }
     }
+    let mut reshade = None;
+    if !skip && GL_Options::GL_Option_On(&s, GL_Options::GL_Option_ReShade) {
+        match GL_ReShade_Prepare(app, &dir) {
+            Ok(base) => reshade = Some(base),
+            Err(reason) => notes.push(format!("ReShade is off: {reason}.")),
+        }
+    }
+    if reshade.is_none() {
+        GL_ReShade_Clear(app, &dir);
+    }
 
     let before = GL_Config::GL_Console_Path().and_then(|p| GL_Console_Modified(&p));
-    let mut child = GL_Process::GL_Game_Spawn(&dir, &GL_Process::GL_Game_Args(&plan.jvm, &plan.game), plan.priority)
+    let mut child = GL_Process::GL_Game_Spawn(&dir, &GL_Process::GL_Game_Args(&plan.jvm, &plan.game), plan.priority, reshade.as_deref())
         .map_err(|e| format!("Couldn't start Project Zomboid: {e}"))?;
     state.child_running.store(true, Ordering::SeqCst);
     GL_Launch_Report(app, &notes.join(" "));
@@ -231,8 +262,10 @@ pub fn GL_Game_Launch(app: &AppHandle) -> Result<(), String> {
     let exit_app = app.clone();
     let exit_settled = settled.clone();
     let exit_flag = state.child_running.clone();
+    let exit_dir = dir.clone();
     std::thread::spawn(move || {
         let _ = child.wait();
+        GL_ReShade_Clear(&exit_app, &exit_dir);
         exit_flag.store(false, Ordering::SeqCst);
         let text = if exit_settled.load(Ordering::SeqCst) {
             ""

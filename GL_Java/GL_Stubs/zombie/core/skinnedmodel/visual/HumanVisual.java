@@ -10,4 +10,10 @@ public class HumanVisual {
     public int getSkinTextureIndex() {
         return 0;
     }
+
+    public void setHairModel(String model) {
+    }
+
+    public void setBeardModel(String model) {
+    }
 }

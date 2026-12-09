@@ -33,6 +33,11 @@ pub const GL_Addons: &[GL_Addon] = &[
         label: "Races",
         required: true,
     },
+    GL_Addon {
+        id: "GM_Skeletons",
+        label: "Skeletons",
+        required: true,
+    },
 ];
 
 pub fn GL_Addon_Find(id: &str) -> Option<&'static GL_Addon> {
