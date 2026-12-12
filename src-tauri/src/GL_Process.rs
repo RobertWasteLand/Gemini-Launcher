@@ -71,7 +71,7 @@ pub fn GL_Link_Open(_url: &str) -> std::io::Result<()> {
     Err(std::io::Error::from(std::io::ErrorKind::Unsupported))
 }
 
-pub fn GL_Game_Spawn(dir: &Path, args: &[String], priority: bool, reshade: Option<&Path>) -> std::io::Result<Child> {
+pub fn GL_Game_Spawn(dir: &Path, args: &[String], priority: bool, reshade: Option<&Path>, pzo: bool) -> std::io::Result<Child> {
     let mut cmd = Command::new(dir.join(GL_Game_Exe));
     cmd.current_dir(dir)
         .args(args)
@@ -81,6 +81,13 @@ pub fn GL_Game_Spawn(dir: &Path, args: &[String], priority: bool, reshade: Optio
         .stderr(Stdio::null());
     if let Some(base) = reshade {
         cmd.env(GL_ReShade_Env, base);
+    }
+    if pzo {
+        let old = std::env::var_os("PATH").unwrap_or_default();
+        let paths = std::iter::once(dir.join("jre64").join("bin")).chain(std::env::split_paths(&old));
+        if let Ok(path) = std::env::join_paths(paths) {
+            cmd.env("PATH", path);
+        }
     }
     GL_Process_Detach(&mut cmd, priority);
     cmd.spawn()

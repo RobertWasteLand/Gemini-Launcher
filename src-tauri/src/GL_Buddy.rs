@@ -7,6 +7,7 @@ use sha2::{Digest, Sha256};
 
 use crate::GL_Addons::{GL_Addon, GL_Addon_Folder, GL_Addon_Jar, GL_Addon_Package, GL_Media_Folder};
 use crate::GL_Fixes::{GL_Fixes_Folder, GL_Fixes_Foreign, GL_Fixes_Launch_Json};
+use crate::GL_Pzo::{GL_Pzo_List, GL_Pzo_Remove};
 
 pub struct GL_Pinned {
     pub name: &'static str,
@@ -255,6 +256,12 @@ pub fn GL_Buddy_Clean(installed: &mut BTreeMap<String, String>) {
         let Some(parent) = path.parent() else {
             continue;
         };
+        if path.file_name().is_some_and(|n| n.eq_ignore_ascii_case(GL_Pzo_List)) {
+            let mut pzo = BTreeMap::from([(key, hash)]);
+            GL_Pzo_Remove(parent, &mut pzo);
+            installed.extend(pzo);
+            continue;
+        }
         if GL_Fixes_Taken(parent) {
             continue;
         }

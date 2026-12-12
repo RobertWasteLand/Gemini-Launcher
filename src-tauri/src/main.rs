@@ -11,6 +11,7 @@ mod GL_Memory;
 mod GL_Options;
 mod GL_Patcher;
 mod GL_Process;
+mod GL_Pzo;
 mod GL_ReShade;
 mod GL_Steam;
 mod GL_Update;
@@ -45,6 +46,7 @@ pub struct GL_State {
     pub update_text: Mutex<Option<String>>,
     pub update_offer: Mutex<Option<Update>>,
     pub fixes_busy: AtomicBool,
+    pub pzo_busy: AtomicBool,
     child_running: Arc<AtomicBool>,
     bundle_dir: Option<PathBuf>,
     buddy_config: Option<PathBuf>,
@@ -217,15 +219,17 @@ async fn GL_Option_Set(app: AppHandle, id: String, value: String) -> Result<GL_S
         }
     }
     let environment = GL_Features::GL_Feature_Find(&id).is_some();
-    let fixes = (id == GL_Options::GL_Option_Fixes || id == GL_Options::GL_Option_Patches) && value == GL_Options::GL_Value_On;
+    let patches = [GL_Options::GL_Option_Fixes, GL_Options::GL_Option_Pzo, GL_Options::GL_Option_Patches].contains(&id.as_str())
+        && value == GL_Options::GL_Value_On;
     GL_Settings_Change(&app, |s| {
         s.options.insert(id, value);
     })?;
     if environment {
         GL_Cfg_Changed(&app)?;
     }
-    if fixes {
+    if patches {
         GL_Fixes::GL_Fixes_Start(&app);
+        GL_Pzo::GL_Pzo_Start(&app);
     }
     Ok(GL_Status_Build(&app))
 }
@@ -339,6 +343,7 @@ fn main() {
                 update_text: Mutex::new(None),
                 update_offer: Mutex::new(None),
                 fixes_busy: AtomicBool::new(false),
+                pzo_busy: AtomicBool::new(false),
                 child_running: Arc::new(AtomicBool::new(false)),
                 bundle_dir: app.path().resource_dir().ok().map(|d| d.join(GL_Buddy::GL_Bundle_Folder)),
                 buddy_config: Some(config_dir.join(GL_Buddy::GL_Buddy_Config)),
@@ -346,6 +351,7 @@ fn main() {
             });
             tauri::async_runtime::spawn(GL_Update::GL_Update_Run(app.handle().clone()));
             GL_Fixes::GL_Fixes_Start(app.handle());
+            GL_Pzo::GL_Pzo_Start(app.handle());
             Ok(())
         })
         .invoke_handler(tauri::generate_handler![

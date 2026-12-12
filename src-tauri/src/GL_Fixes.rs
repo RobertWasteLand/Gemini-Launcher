@@ -31,7 +31,7 @@ const GL_Fixes_Zip_File: &str = "GL_Fixes.zip";
 const GL_Fixes_Core: &str = "core";
 const GL_Fixes_Schema: u64 = 2;
 const GL_Fixes_Standard_Gb: u64 = 32;
-const GL_Fixes_Timeout: Duration = Duration::from_secs(120);
+pub const GL_Fixes_Timeout: Duration = Duration::from_secs(120);
 const GL_Fixes_Client: &str = "Gemini-Launcher";
 
 pub const GL_Text_Fixes_Outdated: &str = "Minidoracat Patcher is off until it's updated for this version of Project Zomboid.";
@@ -257,13 +257,13 @@ pub fn GL_Fixes_Jar_Hash(jar: &Path, known: Option<&GL_Fixes_Jar>) -> Option<GL_
     })
 }
 
-pub async fn GL_Fixes_Fetch(url: &str) -> Result<Vec<u8>, String> {
+pub async fn GL_Fixes_Fetch(url: &str, timeout: Duration) -> Result<Vec<u8>, String> {
     if rustls::crypto::CryptoProvider::get_default().is_none() {
         let _ = rustls::crypto::ring::default_provider().install_default();
     }
     let client = reqwest::Client::builder()
         .user_agent(GL_Fixes_Client)
-        .timeout(GL_Fixes_Timeout)
+        .timeout(timeout)
         .build()
         .map_err(|e| e.to_string())?;
     let response = client
@@ -275,8 +275,8 @@ pub async fn GL_Fixes_Fetch(url: &str) -> Result<Vec<u8>, String> {
     response.bytes().await.map(|bytes| bytes.to_vec()).map_err(|e| e.to_string())
 }
 
-fn GL_Fixes_Save(bytes: &[u8]) -> io::Result<()> {
-    let path = GL_Fixes_Zip_Path().ok_or_else(|| io::Error::from(io::ErrorKind::NotFound))?;
+pub fn GL_Fixes_Save(path: Option<PathBuf>, bytes: &[u8]) -> io::Result<()> {
+    let path = path.ok_or_else(|| io::Error::from(io::ErrorKind::NotFound))?;
     if let Some(parent) = path.parent() {
         fs::create_dir_all(parent)?;
     }
@@ -291,9 +291,9 @@ pub fn GL_Fixes_Start(app: &AppHandle) {
     let app = app.clone();
     tauri::async_runtime::spawn(async move {
         if GL_Fixes_Zip_Read().is_none() {
-            if let Ok(bytes) = GL_Fixes_Fetch(&GL_Fixes_Url()).await {
+            if let Ok(bytes) = GL_Fixes_Fetch(&GL_Fixes_Url(), GL_Fixes_Timeout).await {
                 if GL_Hash_Bytes(&bytes) == GL_Fixes_Zip_Sha {
-                    let _ = GL_Fixes_Save(&bytes);
+                    let _ = GL_Fixes_Save(GL_Fixes_Zip_Path(), &bytes);
                 }
             }
         }

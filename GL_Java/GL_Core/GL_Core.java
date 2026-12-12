@@ -1,16 +1,13 @@
 package GL_Java.GL_Core;
 
+import java.lang.reflect.Field;
+
 import me.zed_0xff.zombie_buddy.Watermark;
+import zombie.core.Core;
 
 public final class GL_Core {
-    private static final long GL_Watermark_Show = 5_000_000_000L;
-    private static final long GL_Watermark_Fade = 1_000_000_000L;
-    private static final float GL_Watermark_Alpha = 0.4f;
-
     private static boolean GL_Shown;
-    private static boolean GL_Watermark_Started;
     private static boolean GL_Watermark_Done;
-    private static long GL_Watermark_Start;
 
     private GL_Core() {
     }
@@ -27,33 +24,20 @@ public final class GL_Core {
         if (GL_Watermark_Done) {
             return;
         }
-        if (GL_Intro.GL_Watermark_Hold()) {
-            GL_Watermark_Started = false;
-            Watermark.setAlpha(0.0f);
+        GL_Watermark_Done = true;
+        Watermark.setAlpha(0.0f);
+        Class<?> mdc;
+        try {
+            mdc = Class.forName("zombie.mdc.MdcPatchRuntime", false, Core.class.getClassLoader());
+        } catch (ClassNotFoundException e) {
             return;
         }
-        if (GL_Intro.GL_Watermark_Credited()) {
-            Watermark.setAlpha(0.0f);
-            GL_Watermark_Done = true;
-            return;
+        try {
+            Field finished = mdc.getDeclaredField("overlayFinished");
+            finished.setAccessible(true);
+            finished.setBoolean(null, true);
+        } catch (ReflectiveOperationException | RuntimeException e) {
+            System.out.println("[GL_Java] GL_Core could not hide the Minidoracat box: " + e);
         }
-        long now = System.nanoTime();
-        if (!GL_Watermark_Started) {
-            GL_Watermark_Started = true;
-            GL_Watermark_Start = now;
-            Watermark.setAlpha(GL_Watermark_Alpha);
-            return;
-        }
-        long fading = now - GL_Watermark_Start - GL_Watermark_Show;
-        if (fading <= 0) {
-            return;
-        }
-        float left = 1.0f - (float) fading / GL_Watermark_Fade;
-        if (left <= 0.0f) {
-            Watermark.setAlpha(0.0f);
-            GL_Watermark_Done = true;
-            return;
-        }
-        Watermark.setAlpha(GL_Watermark_Alpha * left);
     }
 }

@@ -39,6 +39,7 @@ pub const GL_Arg_Fewer: &str = "-DGM_Particles_Fewer=true";
 pub const GL_Option_ReShade: &str = "GL_ReShade";
 pub const GL_Option_Patches: &str = "GL_Patches";
 pub const GL_Option_Fixes: &str = "GL_Fixes";
+pub const GL_Option_Pzo: &str = "GL_Pzo";
 pub const GL_Option_Patcher: &str = "GL_Patcher";
 pub const GL_Value_Auto: &str = "auto";
 pub const GL_Value_On: &str = "true";
@@ -93,6 +94,13 @@ pub const GL_Options: &[GL_Option] = &[
         kind: GL_Option_Kind::Toggle,
         default: GL_Value_On,
         author: Some("Minidoracat"),
+    },
+    GL_Option {
+        id: GL_Option_Pzo,
+        label: "PZ Optimization",
+        kind: GL_Option_Kind::Toggle,
+        default: GL_Value_Off,
+        author: Some("xD3I"),
     },
     GL_Option {
         id: GL_Option_Patcher,
@@ -165,4 +173,9 @@ pub fn GL_Launch_Build(settings: &GL_Settings, total: u64) -> GL_Launch_Plan {
         priority: GL_Option_On(settings, GL_Option_Priority),
         memory,
     }
+}
+
+pub fn GL_Launch_Agents(pzo: Option<String>, fixes: Option<String>, buddy: Option<String>) -> Vec<String> {
+    let fixes = fixes.filter(|_| pzo.is_none());
+    pzo.into_iter().chain(fixes).chain(buddy).collect()
 }

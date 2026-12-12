@@ -32,6 +32,23 @@ for _, name in ipairs({ "instantiate", "prerender", "onGainJoypadFocus", "preren
     end
 end
 
+if MainScreen.pzoptMenuItem then
+    local GL_Pzo_Instantiate = MainScreen.instantiate
+    MainScreen.instantiate = function(self)
+        self.pzoptMenuOption = true
+        GL_Pzo_Instantiate(self)
+        self.pzoptMenuOption = nil
+    end
+    local GL_Pzo_Options = PZAPI.ModOptions:create("GL_Pzo", "PZ Optimization")
+    GL_Pzo_Options:addButton("GL_Pzo_Open", "Open PZ Optimization", nil, function()
+        local settings = MainScreen.instance.mainOptions
+        settings:onOptionMouseDown(settings.backButton, 0, 0)
+        if not settings:isVisible() then
+            PzoptMainMenu.show()
+        end
+    end)
+end
+
 local GL_Menu_Pictures = {}
 local GL_Menu_Wanted = { "GM_Title", "GM_Menu_Button", "GM_Settings" }
 for _, entry in ipairs(GL_Menu_Items) do

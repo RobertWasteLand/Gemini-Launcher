@@ -18,7 +18,7 @@ const GL_Environment_Groups = [
   ["ReShade", ["GL_ReShade"]],
 ];
 const GL_Environment_Options = GL_Environment_Groups.flatMap(([, ids]) => ids);
-const GL_Patch_Options = ["GL_Fixes", "GL_Patcher"];
+const GL_Patch_Options = ["GL_Fixes", "GL_Pzo", "GL_Patcher"];
 const GL_Placed_Options = [...GL_Addon_Options, ...GL_Environment_Options, ...GL_Patch_Options];
 
 let GL_Options_Key = "";

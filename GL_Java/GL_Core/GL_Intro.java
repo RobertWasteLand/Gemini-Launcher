@@ -39,7 +39,6 @@ public final class GL_Intro {
     private static boolean GL_Loaded;
     private static GL_Intro_Art GL_Art;
     private static long GL_Warning_Shown;
-    private static boolean GL_Credited;
     private static boolean GL_Menu_Up;
     private static int GL_Phase = -1;
     private static float GL_Phase_Time;
@@ -181,14 +180,6 @@ public final class GL_Intro {
         return GL_Warning_Shown != 0L && !GL_Failed && !GL_Menu_Up && GL_Phase < 0 && GameWindow.states != null && GameWindow.states.current == null;
     }
 
-    public static boolean GL_Watermark_Hold() {
-        return GL_Music_Hold() || !GL_Failed && GL_Cover != GL_Cover_None;
-    }
-
-    public static boolean GL_Watermark_Credited() {
-        return GL_Credited && !GL_Failed;
-    }
-
     public static boolean GL_Music_Hold() {
         return GL_Loaded && !GL_Failed && !GL_Menu_Up;
     }
@@ -244,9 +235,6 @@ public final class GL_Intro {
         } else if (GL_Phase == GL_Phase_Logos || GL_Phase == GL_Phase_Buddy) {
             if (GL_Art.GL_Art_Ready()) {
                 GL_Phase_Time += dt;
-            }
-            if (GL_Phase == GL_Phase_Buddy && GL_Phase_Time >= GL_Slide_Fade) {
-                GL_Credited = true;
             }
             if (GL_Phase_Time >= GL_Slide_Fade * 2.0f + GL_Slide_Hold + GL_Slide_Gap) {
                 GL_Phase_Start(GL_Phase == GL_Phase_Logos ? GL_Phase_Buddy : GL_Phase_Gemini);

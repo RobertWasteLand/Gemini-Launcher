@@ -8,7 +8,8 @@ use tauri::{AppHandle, Emitter, Manager};
 use crate::GL_Addons::GL_Addon;
 use crate::GL_Config::GL_Settings;
 use crate::GL_Fixes::{GL_Fixes_Choice, GL_Fixes_Jar_Sha, GL_Fixes_Zip_Sha};
-use crate::{GL_Addons, GL_Buddy, GL_Config, GL_Fixes, GL_Memory, GL_Options, GL_Patcher, GL_Process, GL_ReShade, GL_Steam};
+use crate::GL_Pzo::GL_Pzo_Choice;
+use crate::{GL_Addons, GL_Buddy, GL_Config, GL_Fixes, GL_Memory, GL_Options, GL_Patcher, GL_Process, GL_Pzo, GL_ReShade, GL_Steam};
 use crate::{GL_Cfg_Update, GL_Game_Dir, GL_Settings_Change, GL_Settings_Snapshot, GL_State};
 
 const GL_Steam_Timeout: Duration = Duration::from_secs(120);
@@ -17,6 +18,7 @@ const GL_Steam_Poll: Duration = Duration::from_secs(1);
 const GL_Console_Timeout: Duration = Duration::from_secs(180);
 const GL_Addons_Timeout: Duration = Duration::from_secs(300);
 const GL_Console_Poll: Duration = Duration::from_secs(1);
+const GL_Pzo_Restart_Wait: Duration = Duration::from_secs(5);
 const GL_Launch_Event: &str = "GL_Launch_Status";
 const GL_Exit_Event: &str = "GL_Game_Exit";
 const GL_Note_Skipped: &str = "Started without addons this time.";
@@ -125,17 +127,21 @@ fn GL_Fixes_Load(app: &AppHandle, dir: &Path, zip: &[u8], variant: GL_Fixes::GL_
     Ok(GL_Fixes::GL_Fixes_Arg(variant))
 }
 
-fn GL_Fixes_Prepare(app: &AppHandle, dir: &Path, s: &GL_Settings, total: u64) -> Result<Option<String>, String> {
-    if !GL_Fixes::GL_Fixes_On(s) || GL_Buddy::GL_Buddy_Configured(dir) {
-        return Ok(None);
-    }
-    let json = std::fs::read_to_string(dir.join(GL_Fixes::GL_Fixes_Launch_Json)).unwrap_or_default();
+fn GL_Jar_Sha(app: &AppHandle, dir: &Path, s: &GL_Settings) -> Option<String> {
     let jar = GL_Fixes::GL_Fixes_Jar_Hash(&dir.join(GL_Fixes::GL_Fixes_Game_Jar), s.fixes_jar.as_ref());
     if jar.is_some() && jar != s.fixes_jar {
         let _ = GL_Settings_Change(app, |s| s.fixes_jar = jar.clone());
     }
+    jar.map(|jar| jar.sha)
+}
+
+fn GL_Fixes_Prepare(app: &AppHandle, dir: &Path, s: &GL_Settings, jar: Option<&str>, total: u64) -> Result<Option<String>, String> {
+    if !GL_Fixes::GL_Fixes_On(s) || GL_Buddy::GL_Buddy_Configured(dir) {
+        return Ok(None);
+    }
+    let json = std::fs::read_to_string(dir.join(GL_Fixes::GL_Fixes_Launch_Json)).unwrap_or_default();
     let zip = GL_Fixes::GL_Fixes_Zip_Read();
-    match GL_Fixes::GL_Fixes_Decide(&json, jar.as_ref().map(|j| j.sha.as_str()), zip.is_some(), total) {
+    match GL_Fixes::GL_Fixes_Decide(&json, jar, zip.is_some(), total) {
         GL_Fixes_Choice::Foreign => Err(GL_Fixes::GL_Text_Fixes_Foreign.to_owned()),
         GL_Fixes_Choice::Outdated => Err(GL_Fixes::GL_Text_Fixes_Outdated.to_owned()),
         GL_Fixes_Choice::Waiting => {
@@ -145,6 +151,41 @@ fn GL_Fixes_Prepare(app: &AppHandle, dir: &Path, s: &GL_Settings, total: u64) ->
         GL_Fixes_Choice::Load(variant) => GL_Fixes_Load(app, dir, zip.as_deref().unwrap_or_default(), variant)
             .map(Some)
             .map_err(|reason| format!("Minidoracat Patcher is off: {reason}.")),
+    }
+}
+
+fn GL_Pzo_Prepare(app: &AppHandle, dir: &Path, foreign: bool, jar: Option<&str>) -> Result<String, String> {
+    let json = std::fs::read_to_string(dir.join(GL_Fixes::GL_Fixes_Launch_Json)).unwrap_or_default();
+    let zip = GL_Pzo::GL_Pzo_Zip_Read();
+    match GL_Pzo::GL_Pzo_Decide(foreign, &json, jar, zip.is_some()) {
+        GL_Pzo_Choice::Foreign => Err(GL_Pzo::GL_Text_Pzo_Foreign.to_owned()),
+        GL_Pzo_Choice::Fixes => Err(GL_Pzo::GL_Text_Pzo_Fixes_Foreign.to_owned()),
+        GL_Pzo_Choice::Outdated => Err(GL_Pzo::GL_Text_Pzo_Outdated.to_owned()),
+        GL_Pzo_Choice::Waiting => {
+            GL_Pzo::GL_Pzo_Start(app);
+            Err(GL_Pzo::GL_Text_Pzo_Waiting.to_owned())
+        }
+        GL_Pzo_Choice::Load => {
+            let mut installed = GL_Settings_Snapshot(&app.state::<GL_State>()).installed;
+            GL_Pzo::GL_Pzo_Place(dir, zip.as_deref().unwrap_or_default(), &mut installed, |record| {
+                GL_Settings_Change(app, |s| s.installed = record.clone())
+                    .map_err(|e| format!("couldn't save the launcher's settings ({e})"))
+            })
+            .map(|()| GL_Pzo::GL_Pzo_Arg.to_owned())
+            .map_err(|reason| format!("PZ Optimization is off: {reason}."))
+        }
+    }
+}
+
+fn GL_Pzo_Clear(app: &AppHandle, dir: &Path) {
+    let s = GL_Settings_Snapshot(&app.state::<GL_State>());
+    if !s.installed.contains_key(&GL_Buddy::GL_Key(&dir.join(GL_Pzo::GL_Pzo_List))) {
+        return;
+    }
+    if GL_Pzo::GL_Pzo_On(&s) && !GL_Pzo::GL_Pzo_Foreign(dir) {
+        GL_Pzo::GL_Pzo_Lua_Clear(dir);
+    } else {
+        let _ = GL_Settings_Change(app, |s| GL_Pzo::GL_Pzo_Remove(dir, &mut s.installed));
     }
 }
 
@@ -220,19 +261,40 @@ pub fn GL_Game_Launch(app: &AppHandle) -> Result<(), String> {
     if let Err(note) = GL_Patcher_Prepare(app, &s) {
         notes.push(note);
     }
+    let pzo_foreign = GL_Pzo::GL_Pzo_Foreign(&dir);
+    let mut pzo = None;
+    let mut fixes = None;
+    let mut buddy = None;
     if !skip {
-        match GL_Fixes_Prepare(app, &dir, &s, total) {
-            Ok(Some(arg)) => plan.jvm.push(arg),
-            Ok(None) => {}
-            Err(note) => notes.push(note),
+        let jar = if GL_Fixes::GL_Fixes_On(&s) || GL_Pzo::GL_Pzo_On(&s) {
+            GL_Jar_Sha(app, &dir, &s)
+        } else {
+            None
+        };
+        if GL_Pzo::GL_Pzo_On(&s) && !GL_Buddy::GL_Buddy_Configured(&dir) {
+            match GL_Pzo_Prepare(app, &dir, pzo_foreign, jar.as_deref()) {
+                Ok(arg) => pzo = Some(arg),
+                Err(note) => notes.push(note),
+            }
         }
+        if pzo.is_none() && !pzo_foreign {
+            match GL_Fixes_Prepare(app, &dir, &s, jar.as_deref(), total) {
+                Ok(arg) => fixes = arg,
+                Err(note) => notes.push(note),
+            }
+        } else if GL_Fixes::GL_Fixes_On(&s) {
+            notes.push(GL_Pzo::GL_Text_Pzo_Fixes.to_owned());
+        }
+    }
+    if pzo.is_none() {
+        GL_Pzo_Clear(app, &dir);
     }
     if skip {
         notes.push(GL_Note_Skipped.to_owned());
     } else {
         match GL_Addons_Prepare(app, &dir, &active) {
             Ok(arg) => {
-                plan.jvm.push(arg);
+                buddy = Some(arg);
                 loaded = active;
                 if let Err(e) = GL_Cfg_Update(app) {
                     notes.push(format!("The game's Environment file couldn't be updated ({e})."));
@@ -251,9 +313,12 @@ pub fn GL_Game_Launch(app: &AppHandle) -> Result<(), String> {
     if reshade.is_none() {
         GL_ReShade_Clear(app, &dir);
     }
+    let pzo_on = pzo.is_some();
+    let pzo_backup = pzo_on && !dir.join(GL_Pzo::GL_Pzo_Backup).exists();
+    plan.jvm.extend(GL_Options::GL_Launch_Agents(pzo, fixes, buddy));
 
     let before = GL_Config::GL_Console_Path().and_then(|p| GL_Console_Modified(&p));
-    let mut child = GL_Process::GL_Game_Spawn(&dir, &GL_Process::GL_Game_Args(&plan.jvm, &plan.game), plan.priority, reshade.as_deref())
+    let mut child = GL_Process::GL_Game_Spawn(&dir, &GL_Process::GL_Game_Args(&plan.jvm, &plan.game), plan.priority, reshade.as_deref(), pzo_on || pzo_foreign)
         .map_err(|e| format!("Couldn't start Project Zomboid: {e}"))?;
     state.child_running.store(true, Ordering::SeqCst);
     GL_Launch_Report(app, &notes.join(" "));
@@ -265,7 +330,17 @@ pub fn GL_Game_Launch(app: &AppHandle) -> Result<(), String> {
     let exit_dir = dir.clone();
     std::thread::spawn(move || {
         let _ = child.wait();
+        if pzo_on {
+            std::thread::sleep(GL_Pzo_Restart_Wait);
+            while GL_Process::GL_Game_Running() {
+                std::thread::sleep(GL_Pzo_Restart_Wait);
+            }
+        }
         GL_ReShade_Clear(&exit_app, &exit_dir);
+        GL_Pzo_Clear(&exit_app, &exit_dir);
+        if pzo_backup {
+            GL_Pzo::GL_Pzo_Restore(&exit_dir);
+        }
         exit_flag.store(false, Ordering::SeqCst);
         let text = if exit_settled.load(Ordering::SeqCst) {
             ""

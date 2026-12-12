@@ -15,7 +15,8 @@ use crate::GL_Buddy::{
 use crate::GL_Config::{GL_App_Identifier, GL_Settings};
 use crate::GL_Fixes::{
     GL_Fixes_Arg, GL_Fixes_Choice, GL_Fixes_Decide, GL_Fixes_Fetch, GL_Fixes_Foreign, GL_Fixes_Jar, GL_Fixes_Jar_Hash, GL_Fixes_Jar_Sha, GL_Fixes_On,
-    GL_Fixes_Place, GL_Fixes_State, GL_Fixes_Unpack, GL_Fixes_Url, GL_Fixes_Variant, GL_Fixes_Variant_Pick, GL_Fixes_Version, GL_Fixes_Zip_Sha,
+    GL_Fixes_Place, GL_Fixes_State, GL_Fixes_Timeout, GL_Fixes_Unpack, GL_Fixes_Url, GL_Fixes_Variant, GL_Fixes_Variant_Pick, GL_Fixes_Version,
+    GL_Fixes_Zip_Sha,
 };
 use crate::GL_Features::{
     GL_Cfg_File, GL_Cfg_Text, GL_Cfg_Write, GL_Feature_Find, GL_Feature_Kind, GL_Feature_Valid, GL_Feature_Value, GL_Features, GL_Features_Parse, GL_Features_Text, GL_Preset_Apply,
@@ -23,11 +24,15 @@ use crate::GL_Features::{
 };
 use crate::GL_Memory::{GL_Memory_Auto, GL_Memory_Choices, GL_Memory_Limit, GL_Memory_Match, GL_Memory_Parse, GL_Memory_Resolve};
 use crate::GL_Options::{
-    GL_Arg_Debug, GL_Arg_Fewer, GL_Launch_Build, GL_Option_Debug, GL_Option_Fewer, GL_Option_Find, GL_Option_Fixes, GL_Option_Memory, GL_Option_On,
-    GL_Option_Patcher, GL_Option_Patches, GL_Option_Priority, GL_Option_ReShade, GL_Value_Off, GL_Value_On,
+    GL_Arg_Debug, GL_Arg_Fewer, GL_Launch_Agents, GL_Launch_Build, GL_Option_Debug, GL_Option_Fewer, GL_Option_Find, GL_Option_Fixes, GL_Option_Memory,
+    GL_Option_On, GL_Option_Patcher, GL_Option_Patches, GL_Option_Priority, GL_Option_Pzo, GL_Option_ReShade, GL_Value_Off, GL_Value_On,
 };
 use crate::GL_Patcher::{GL_Patcher_Apply, GL_Patcher_On, GL_Patcher_Plan, GL_Patcher_Read};
 use crate::GL_Process::{GL_Game_Args, GL_Link_Valid};
+use crate::GL_Pzo::{
+    GL_Pzo_Arg, GL_Pzo_Backup, GL_Pzo_Choice, GL_Pzo_Decide, GL_Pzo_Foreign, GL_Pzo_Jar_Sha, GL_Pzo_Lua_Clear, GL_Pzo_On, GL_Pzo_Place, GL_Pzo_Props_Text,
+    GL_Pzo_Remove, GL_Pzo_Restore, GL_Pzo_Timeout, GL_Pzo_Url, GL_Pzo_Zip_Sha, GL_Reason_Pzo_Foreign, GL_Reason_Pzo_Old,
+};
 use crate::GL_ReShade::{
     GL_ReShade_Dll, GL_ReShade_Dll_Sha, GL_ReShade_Folder, GL_ReShade_Ini, GL_ReShade_Main, GL_ReShade_Player, GL_ReShade_Prepare, GL_ReShade_Remove,
     GL_Reason_ReShade_Foreign,
@@ -838,7 +843,7 @@ fn GL_Test_Update_From() {
 #[test]
 #[ignore]
 fn GL_Test_Fixes_Real() {
-    let zip = tauri::async_runtime::block_on(GL_Fixes_Fetch(&GL_Fixes_Url())).unwrap();
+    let zip = tauri::async_runtime::block_on(GL_Fixes_Fetch(&GL_Fixes_Url(), GL_Fixes_Timeout)).unwrap();
     assert_eq!(GL_Hash_Bytes(&zip), GL_Fixes_Zip_Sha);
     let package = GL_Fixes_Unpack(&zip, GL_Fixes_Zip_Sha, GL_Fixes_Jar_Sha).unwrap();
     for (variant, module) in [(GL_Fixes_Variant::Standard, "client-fixes-standard"), (GL_Fixes_Variant::Lowmem, "client-fixes-lowmem")] {
@@ -1042,4 +1047,335 @@ fn GL_Test_ReShade_Prepare() {
     assert!(installed.is_empty());
     assert_eq!(fs::read_to_string(&proxy).unwrap(), "his");
     let _ = fs::remove_dir_all(&root);
+}
+
+const GL_Test_Pzo_Files: [(&str, &str); 6] = [
+    ("Uninstall-PZ-Optimization.cmd", "cmd"),
+    ("pzopt/agent/pzopt-agent.jar", "agent"),
+    ("pzopt/overrides/zombie/iso/IsoChunkMap.class", "class"),
+    ("media/lua/client/pzopt/PzoptMenu.lua", "client"),
+    ("media/lua/shared/pzopt/PzoptShared.lua", "shared"),
+    ("media/shaders/pzopt_chunkBase.frag", "frag"),
+];
+
+fn GL_Test_Pzo_Zip(files: &[(&str, &str)]) -> Vec<u8> {
+    let names: Vec<&str> = files.iter().map(|(name, _)| *name).chain(["pzopt-files.txt"]).collect();
+    let list = names.join("\n") + "\n";
+    let mut writer = ZipWriter::new(Cursor::new(Vec::new()));
+    for (name, text) in files.iter().copied().chain([("pzopt-files.txt", list.as_str())]) {
+        writer.start_file(name, SimpleFileOptions::default()).unwrap();
+        writer.write_all(text.as_bytes()).unwrap();
+    }
+    writer.finish().unwrap().into_inner()
+}
+
+#[test]
+fn GL_Test_Pzo_Option() {
+    let option = GL_Option_Find(GL_Option_Pzo).expect("pzo option");
+    assert_eq!(option.label, "PZ Optimization");
+    assert_eq!(option.default, GL_Value_Off);
+    assert_eq!(option.author, Some("xD3I"));
+    let mut settings = GL_Settings::default();
+    assert!(!GL_Pzo_On(&settings));
+    settings.options.insert(GL_Option_Pzo.to_owned(), GL_Value_On.to_owned());
+    assert!(GL_Pzo_On(&settings));
+    settings.options.insert(GL_Option_Patches.to_owned(), GL_Value_Off.to_owned());
+    assert!(!GL_Pzo_On(&settings));
+}
+
+#[test]
+fn GL_Test_Pzo_Url() {
+    assert_eq!(
+        GL_Pzo_Url(),
+        "https://github.com/xD3I/PZ_Optimization/releases/download/b42.22.2-20261128-1554-52286a9f/pzopt-3d39148846-classes.zip"
+    );
+}
+
+#[test]
+fn GL_Test_Pzo_Decide() {
+    let jar = Some(GL_Pzo_Jar_Sha);
+    let his = GL_Sample_Json.replace("\"-Xmx3072m\"", &format!("\"{GL_Test_Fixes_His}\",\"-Xmx3072m\""));
+    assert_eq!(GL_Pzo_Decide(true, GL_Sample_Json, jar, true), GL_Pzo_Choice::Foreign);
+    assert_eq!(GL_Pzo_Decide(true, &his, None, false), GL_Pzo_Choice::Foreign);
+    assert_eq!(GL_Pzo_Decide(false, &his, jar, true), GL_Pzo_Choice::Fixes);
+    assert_eq!(GL_Pzo_Decide(false, GL_Sample_Json, Some("0000"), true), GL_Pzo_Choice::Outdated);
+    assert_eq!(GL_Pzo_Decide(false, GL_Sample_Json, None, true), GL_Pzo_Choice::Outdated);
+    assert_eq!(GL_Pzo_Decide(false, GL_Sample_Json, jar, false), GL_Pzo_Choice::Waiting);
+    assert_eq!(GL_Pzo_Decide(false, GL_Sample_Json, jar, true), GL_Pzo_Choice::Load);
+}
+
+#[test]
+fn GL_Test_Pzo_Foreign() {
+    let game = GL_Test_Game("Pzo_Foreign");
+    let json = game.join("ProjectZomboid64.json");
+    assert!(!GL_Pzo_Foreign(&game));
+    fs::write(&json, GL_Sample_Json.replace("\"-Xmx3072m\"", "\"-javaagent:PZOPT/agent/PZOPT-AGENT.jar\",\"-Xmx3072m\"")).unwrap();
+    assert!(GL_Pzo_Foreign(&game));
+    fs::write(&json, GL_Sample_Json).unwrap();
+    fs::write(game.join("pzopt-installed.txt"), "pzopt/agent/pzopt-agent.jar").unwrap();
+    assert!(GL_Pzo_Foreign(&game));
+    let _ = fs::remove_dir_all(&game);
+}
+
+#[test]
+fn GL_Test_Pzo_Agents() {
+    let buddy = GL_Buddy_Arg(&[GL_Test_Core()], None).unwrap();
+    let fixes = GL_Fixes_Arg(GL_Fixes_Variant::Standard);
+    assert_eq!(GL_Pzo_Arg, "-javaagent:pzopt/agent/pzopt-agent.jar");
+    assert_eq!(
+        GL_Launch_Agents(Some(GL_Pzo_Arg.to_owned()), Some(fixes.clone()), Some(buddy.clone())),
+        vec![GL_Pzo_Arg.to_owned(), buddy.clone()]
+    );
+    assert_eq!(GL_Launch_Agents(None, Some(fixes.clone()), Some(buddy.clone())), vec![fixes.clone(), buddy.clone()]);
+    assert_eq!(GL_Launch_Agents(Some(GL_Pzo_Arg.to_owned()), None, None), vec![GL_Pzo_Arg.to_owned()]);
+    assert!(GL_Launch_Agents(None, None, None).is_empty());
+
+    let mut plan = GL_Launch_Build(&GL_Settings::default(), 16);
+    plan.jvm.extend(GL_Launch_Agents(Some(GL_Pzo_Arg.to_owned()), Some(fixes), Some(buddy)));
+    let args = GL_Game_Args(&plan.jvm, &plan.game);
+    let agent = args.iter().position(|arg| arg == GL_Pzo_Arg).unwrap();
+    let zombie_buddy = args.iter().position(|arg| arg.starts_with("-agentlib:zbNative=")).unwrap();
+    assert!(agent < zombie_buddy);
+    assert!(!args.iter().any(|arg| arg.starts_with("-agentpath:")));
+}
+
+#[test]
+fn GL_Test_Pzo_Props() {
+    let lines: Vec<&str> = GL_Pzo_Props_Text.lines().collect();
+    assert_eq!(
+        lines,
+        [
+            "enhancementsEnabled=false",
+            "updateCheck=false",
+            "updateFromWorkshop=false",
+            "gcMode=stock",
+            "gcHeap=game",
+            "aotCache=false",
+            "jitSteady=false",
+            "fogPass=false"
+        ]
+    );
+}
+
+#[test]
+fn GL_Test_Pzo_Place() {
+    let game = GL_Test_Game("Pzo_Place");
+    fs::write(game.join("media/shaders/water.frag"), "game").unwrap();
+    let zip = GL_Test_Pzo_Zip(&GL_Test_Pzo_Files);
+    let list = game.join("pzopt-files.txt");
+    let props = game.join("pzopt.properties");
+    let mut installed = BTreeMap::new();
+
+    assert_eq!(GL_Pzo_Place(&game, &zip, &mut installed, |_| Err("disk".to_owned())), Err("disk".to_owned()));
+    assert!(installed.is_empty());
+    assert!(!game.join("pzopt").exists());
+    assert!(!props.exists());
+
+    let mut saved = BTreeMap::new();
+    GL_Pzo_Place(&game, &zip, &mut installed, |record| {
+        saved = record.clone();
+        Ok(())
+    })
+    .unwrap();
+    assert_eq!(saved, installed);
+    assert_eq!(installed.len(), 1);
+    assert_eq!(installed.get(&GL_Key(&list)), Some(&GL_Hash_File(&list).unwrap()));
+    for (name, text) in GL_Test_Pzo_Files {
+        assert_eq!(fs::read_to_string(game.join(name)).unwrap(), text);
+    }
+    assert_eq!(fs::read_to_string(&props).unwrap(), GL_Pzo_Props_Text);
+
+    let before = installed.clone();
+    fs::write(game.join("pzopt/agent/pzopt-agent.jar"), "changed").unwrap();
+    fs::write(&props, "jitSteady=true").unwrap();
+    GL_Pzo_Place(&game, &zip, &mut installed, |_| Ok(())).unwrap();
+    assert_eq!(installed, before);
+    assert_eq!(fs::read_to_string(game.join("pzopt/agent/pzopt-agent.jar")).unwrap(), "agent");
+    assert_eq!(fs::read_to_string(&props).unwrap(), GL_Pzo_Props_Text);
+
+    GL_Pzo_Lua_Clear(&game);
+    assert!(!game.join("media/lua/client/pzopt").exists());
+    assert!(!game.join("media/lua/shared/pzopt").exists());
+    assert!(game.join("pzopt/agent/pzopt-agent.jar").exists());
+    GL_Pzo_Place(&game, &zip, &mut installed, |_| Ok(())).unwrap();
+    assert_eq!(fs::read_to_string(game.join("media/lua/client/pzopt/PzoptMenu.lua")).unwrap(), "client");
+
+    let newer = GL_Test_Pzo_Zip(&[("pzopt/agent/pzopt-agent.jar", "agent 2"), ("media/lua/client/pzopt/PzoptMenu.lua", "client")]);
+    GL_Pzo_Place(&game, &newer, &mut installed, |_| Ok(())).unwrap();
+    assert_eq!(installed.get(&GL_Key(&list)), Some(&GL_Hash_File(&list).unwrap()));
+    assert_eq!(fs::read_to_string(game.join("pzopt/agent/pzopt-agent.jar")).unwrap(), "agent 2");
+    assert!(!game.join("pzopt/overrides").exists());
+    assert!(!game.join("Uninstall-PZ-Optimization.cmd").exists());
+    assert!(!game.join("media/shaders/pzopt_chunkBase.frag").exists());
+
+    let locked = game.join("media/lua/client/pzopt/PzoptMenu.lua");
+    fs::remove_file(&locked).unwrap();
+    fs::create_dir(&locked).unwrap();
+    fs::write(locked.join("open"), "").unwrap();
+    let held = installed.clone();
+    assert_eq!(GL_Pzo_Place(&game, &zip, &mut installed, |_| Ok(())), Err(GL_Reason_Pzo_Old.to_owned()));
+    assert_eq!(installed, held);
+    assert!(!game.join("Uninstall-PZ-Optimization.cmd").exists());
+    fs::remove_dir_all(&locked).unwrap();
+
+    GL_Pzo_Place(&game, &zip, &mut installed, |_| Ok(())).unwrap();
+    GL_Pzo_Remove(&game, &mut installed);
+    assert!(installed.is_empty());
+    assert!(!game.join("pzopt").exists());
+    assert!(!game.join("media/lua").exists());
+    assert!(!game.join("Uninstall-PZ-Optimization.cmd").exists());
+    assert!(!game.join("media/shaders/pzopt_chunkBase.frag").exists());
+    assert!(!props.exists());
+    assert!(!list.exists());
+    assert_eq!(fs::read_to_string(game.join("media/shaders/water.frag")).unwrap(), "game");
+    assert_eq!(fs::read_to_string(game.join("ProjectZomboid64.json")).unwrap(), GL_Sample_Json);
+
+    GL_Pzo_Place(&game, &zip, &mut installed, |_| Ok(())).unwrap();
+    GL_Buddy_Clean(&mut installed);
+    assert!(installed.is_empty());
+    assert!(!game.join("pzopt").exists());
+    assert!(!props.exists());
+    assert!(!list.exists());
+
+    fs::create_dir_all(game.join("pzopt")).unwrap();
+    fs::write(game.join("pzopt/overrides"), "blocks the folder").unwrap();
+    assert!(GL_Pzo_Place(&game, &zip, &mut installed, |_| Ok(())).is_err());
+    assert!(list.exists());
+    fs::remove_file(game.join("pzopt/overrides")).unwrap();
+    GL_Pzo_Remove(&game, &mut installed);
+    assert!(installed.is_empty());
+    assert!(!list.exists());
+    assert!(!game.join("pzopt").exists());
+    assert!(!game.join("Uninstall-PZ-Optimization.cmd").exists());
+    let _ = fs::remove_dir_all(&game);
+}
+
+#[test]
+fn GL_Test_Pzo_Not_Ours() {
+    let game = GL_Test_Game("Pzo_Not_Ours");
+    let zip = GL_Test_Pzo_Zip(&GL_Test_Pzo_Files);
+    let list = game.join("pzopt-files.txt");
+    let props = game.join("pzopt.properties");
+    let agent = game.join("pzopt/agent/pzopt-agent.jar");
+    let mut installed = BTreeMap::new();
+
+    fs::write(&props, "jitSteady=true").unwrap();
+    assert_eq!(GL_Pzo_Place(&game, &zip, &mut installed, |_| Ok(())), Err(GL_Reason_Pzo_Foreign.to_owned()));
+    assert!(installed.is_empty());
+    assert!(!game.join("pzopt").exists());
+    assert_eq!(fs::read_to_string(&props).unwrap(), "jitSteady=true");
+    fs::remove_file(&props).unwrap();
+
+    fs::create_dir_all(agent.parent().unwrap()).unwrap();
+    fs::write(&agent, "older").unwrap();
+    assert_eq!(GL_Pzo_Place(&game, &zip, &mut installed, |_| Ok(())), Err(GL_Reason_Pzo_Foreign.to_owned()));
+    assert!(installed.is_empty());
+    assert_eq!(fs::read_to_string(&agent).unwrap(), "older");
+    assert!(!list.exists());
+    fs::remove_file(&agent).unwrap();
+
+    GL_Pzo_Place(&game, &zip, &mut installed, |_| Ok(())).unwrap();
+    fs::write(game.join("pzopt-installed.txt"), "theirs").unwrap();
+    GL_Pzo_Remove(&game, &mut installed);
+    assert!(installed.is_empty());
+    assert_eq!(fs::read_to_string(&agent).unwrap(), "agent");
+    assert!(game.join("media/lua/client/pzopt/PzoptMenu.lua").exists());
+    assert!(list.exists());
+    assert!(!props.exists());
+    fs::remove_file(game.join("pzopt-installed.txt")).unwrap();
+
+    GL_Pzo_Place(&game, &zip, &mut installed, |_| Ok(())).unwrap();
+    fs::write(game.join("pzopt-installed.txt"), "theirs").unwrap();
+    fs::write(&props, "gcMode=g1").unwrap();
+    GL_Pzo_Remove(&game, &mut installed);
+    assert!(installed.is_empty());
+    assert_eq!(fs::read_to_string(&props).unwrap(), "gcMode=g1");
+    fs::remove_file(&props).unwrap();
+    fs::remove_file(game.join("pzopt-installed.txt")).unwrap();
+
+    GL_Pzo_Place(&game, &zip, &mut installed, |_| Ok(())).unwrap();
+    assert_eq!(installed.len(), 1);
+    fs::write(&list, "pzopt/agent/pzopt-agent.jar\n").unwrap();
+    GL_Pzo_Remove(&game, &mut installed);
+    assert!(installed.is_empty());
+    assert_eq!(fs::read_to_string(&agent).unwrap(), "agent");
+    assert!(!props.exists());
+    let _ = fs::remove_dir_all(&game);
+}
+
+#[test]
+fn GL_Test_Pzo_Restore() {
+    let game = GL_Test_Game("Pzo_Restore");
+    let json = game.join("ProjectZomboid64.json");
+    let backup = game.join(GL_Pzo_Backup);
+    GL_Pzo_Restore(&game);
+    assert_eq!(fs::read_to_string(&json).unwrap(), GL_Sample_Json);
+    fs::copy(&json, &backup).unwrap();
+    fs::write(&json, GL_Sample_Json.replace("\"-Xmx3072m\"", "\"-Xmx3072m\",\"-Dpzopt.jit=steady\"")).unwrap();
+    GL_Pzo_Restore(&game);
+    assert_eq!(fs::read_to_string(&json).unwrap(), GL_Sample_Json);
+    assert!(!backup.exists());
+    let _ = fs::remove_dir_all(&game);
+}
+
+#[test]
+#[ignore]
+fn GL_Test_Pzo_Real() {
+    let zip = tauri::async_runtime::block_on(GL_Fixes_Fetch(&GL_Pzo_Url(), GL_Pzo_Timeout)).unwrap();
+    assert_eq!(GL_Hash_Bytes(&zip), GL_Pzo_Zip_Sha);
+    let game = GL_Test_Game("Pzo_Real");
+    let media = game.join(GL_Media_Folder);
+    fs::write(media.join("shaders/water.frag"), "game").unwrap();
+    fs::write(media.join("ui/Logo.png"), "game").unwrap();
+    let mut installed = BTreeMap::new();
+    GL_Pzo_Place(&game, &zip, &mut installed, |_| Ok(())).unwrap();
+
+    let list = fs::read_to_string(game.join("pzopt-files.txt")).unwrap();
+    let mut listed: Vec<&str> = list.lines().collect();
+    let mut archive = zip::ZipArchive::new(Cursor::new(zip.as_slice())).unwrap();
+    let mut entries: Vec<String> = archive.file_names().filter(|name| !name.ends_with('/')).map(str::to_owned).collect();
+    listed.sort_unstable();
+    entries.sort_unstable();
+    assert_eq!(listed, entries);
+    for name in &entries {
+        let mut bytes = Vec::new();
+        std::io::Read::read_to_end(&mut archive.by_name(name).unwrap(), &mut bytes).unwrap();
+        assert_eq!(fs::read(game.join(name)).unwrap(), bytes, "{name}");
+    }
+    let info = fs::read_to_string(game.join("pzopt/build-info.properties")).unwrap();
+    assert!(info.lines().any(|line| line == format!("jar.sha256={GL_Pzo_Jar_Sha}")));
+    assert!(game.join("pzopt/agent/pzopt-agent.jar").is_file());
+    assert_eq!(fs::read_to_string(game.join("pzopt.properties")).unwrap(), GL_Pzo_Props_Text);
+
+    GL_Pzo_Lua_Clear(&game);
+    assert!(!game.join("media/lua/client/pzopt").exists());
+    assert!(!game.join("media/lua/shared/pzopt").exists());
+    GL_Pzo_Place(&game, &zip, &mut installed, |_| Ok(())).unwrap();
+    GL_Pzo_Remove(&game, &mut installed);
+    assert!(installed.is_empty());
+    let mut left: Vec<PathBuf> = Vec::new();
+    let mut folders = vec![game.clone()];
+    while let Some(folder) = folders.pop() {
+        for entry in fs::read_dir(&folder).unwrap() {
+            let path = entry.unwrap().path();
+            if path.is_dir() {
+                folders.push(path.clone());
+            }
+            left.push(path);
+        }
+    }
+    left.sort();
+    assert_eq!(
+        left,
+        vec![
+            game.join("ProjectZomboid64.json"),
+            media.clone(),
+            media.join("shaders"),
+            media.join("shaders/water.frag"),
+            media.join("sound"),
+            media.join("ui"),
+            media.join("ui/Logo.png")
+        ]
+    );
+    let _ = fs::remove_dir_all(&game);
 }
