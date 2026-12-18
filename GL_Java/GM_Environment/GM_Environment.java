@@ -157,7 +157,7 @@ public final class GM_Environment {
     }
 
     public static void GM_Shore_Drawn(Object self, ArrayList<IsoGridSquare> grid, int z) {
-        if (GM_Stickers_Failed || !GM_Solid_Bank || z != 0 || grid == null || grid.isEmpty() || !PerformanceSettings.fboRenderChunk
+        if (GM_Stickers_Failed || !GM_Solid_Bank || z != 0 || grid == null || grid.isEmpty()
             || !(self instanceof IsoWater) || !((IsoWater) self).getShaderEnable()) {
             return;
         }

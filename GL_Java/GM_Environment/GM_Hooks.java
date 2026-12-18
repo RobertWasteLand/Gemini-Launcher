@@ -23,7 +23,7 @@ import me.zed_0xff.zombie_buddy.Patch;
 import zombie.core.Core;
 
 final class GM_Hooks {
-    static final String GM_Verified = "42.22.2 3d39148846";
+    static final String GM_Verified = "42.23.0 bda9fe80f6";
     private static final int GM_Shown_Max = 6;
 
     private final ClassLoader loader;

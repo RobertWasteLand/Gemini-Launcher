@@ -15,10 +15,10 @@ use crate::GL_Config::{GL_Config_Dir, GL_Settings};
 use crate::GL_Options::{GL_Option_Fixes, GL_Patch_On};
 use crate::{GL_Settings_Snapshot, GL_State};
 
-pub const GL_Fixes_Version: &str = "0.3.8";
-pub const GL_Fixes_Game: &str = "42.22.2";
-pub const GL_Fixes_Zip_Sha: &str = "b0b87463e5327319f36fb741c78389fd1e9e7e42d4d16ef4334c801dbe150323";
-pub const GL_Fixes_Jar_Sha: &str = "3c4a7c5f149d784758c6fb5f8fa85f3a21d572e38bc081400e89035f8120d287";
+pub const GL_Fixes_Version: &str = "0.3.15";
+pub const GL_Fixes_Game: &str = "42.23.0";
+pub const GL_Fixes_Zip_Sha: &str = "dfe737a9aea2cdefa90160cac108e32e0d20b5bd90f54ec3cbb10d634a14d2fa";
+pub const GL_Fixes_Jar_Sha: &str = "88987df1947615122ef2e565f16ea61ad8c090e32107efed7511416ca45e436f";
 pub const GL_Fixes_Folder: &str = ".mdc-patches";
 pub const GL_Fixes_Game_Jar: &str = "projectzomboid.jar";
 pub const GL_Fixes_Launch_Json: &str = "ProjectZomboid64.json";

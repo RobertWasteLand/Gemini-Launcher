@@ -645,7 +645,7 @@ fn GL_Test_Fixes_Package(jar: &[u8]) -> (Vec<u8>, String) {
 fn GL_Test_Fixes_Url() {
     assert_eq!(
         GL_Fixes_Url(),
-        "https://github.com/Minidoracat/MinidoracatJavaPatchFor42/releases/download/client-v0.3.8/MinidoracatClientPatches-42.22.2-0.3.8.zip"
+        "https://github.com/Minidoracat/MinidoracatJavaPatchFor42/releases/download/client-v0.3.15/MinidoracatClientPatches-42.23.0-0.3.15.zip"
     );
 }
 
@@ -1087,7 +1087,7 @@ fn GL_Test_Pzo_Option() {
 fn GL_Test_Pzo_Url() {
     assert_eq!(
         GL_Pzo_Url(),
-        "https://github.com/xD3I/PZ_Optimization/releases/download/b42.22.2-20261128-1554-52286a9f/pzopt-3d39148846-classes.zip"
+        "https://github.com/xD3I/PZ_Optimization/releases/download/b42.23.0-20261217-1945-2f1dd6da/pzopt-bda9fe80f6-classes.zip"
     );
 }
 

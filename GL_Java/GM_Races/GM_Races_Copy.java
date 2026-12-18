@@ -1395,14 +1395,16 @@ final class GM_Races_Copy {
         SkinningData itemBones = (SkinningData) itemSkinning;
         SkinningData humanBones = (SkinningData) humanSkinning;
         float[] itemOff = GM_Races_Shape.GM_Offsets_Build(itemBones);
-        float[] humanOff = GM_Races_Shape.GM_Offsets_Build(humanBones);
+        return GM_To_Body(itemOff, GM_Races_Shape.GM_Names(itemBones, itemOff.length / 16), humanBones.boneIndices, GM_Races_Shape.GM_Offsets_Build(humanBones));
+    }
+
+    static float[] GM_To_Body(float[] itemOff, String[] itemNames, Map<String, Integer> humanIndices, float[] humanOff) {
         int nj = itemOff.length / 16;
         float[] toBody = new float[nj * 16];
         float[] bind = new float[16];
-        String[] itemNames = GM_Races_Shape.GM_Names(itemBones, nj);
         for (int j = 0; j < nj; j++) {
-            Integer b = itemNames[j] == null ? null : humanBones.boneIndices.get(itemNames[j]);
-            if (b == null || b * 16 + 16 > humanOff.length) {
+            Integer b = itemNames[j] == null ? null : humanIndices.get(itemNames[j]);
+            if (b == null || b * 16 + 16 > humanOff.length || GM_Unframed(humanOff, b * 16)) {
                 toBody[j * 16] = 1;
                 toBody[j * 16 + 5] = 1;
                 toBody[j * 16 + 10] = 1;
@@ -1413,6 +1415,15 @@ final class GM_Races_Copy {
             GM_Races_Rig.GM_Multiply(bind, 0, itemOff, j * 16, toBody, j * 16);
         }
         return toBody;
+    }
+
+    static boolean GM_Unframed(float[] offsets, int o) {
+        for (int k = 0; k < 16; k++) {
+            if (offsets[o + k] != (k % 5 == 0 ? 1 : 0)) {
+                return false;
+            }
+        }
+        return true;
     }
 
     static GM_Mesh GM_Read(Object vb) throws ReflectiveOperationException {

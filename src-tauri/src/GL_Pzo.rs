@@ -14,15 +14,15 @@ use crate::GL_Fixes::{GL_Fixes_Fetch, GL_Fixes_Foreign, GL_Fixes_Launch_Json, GL
 use crate::GL_Options::{GL_Option_Pzo, GL_Patch_On};
 use crate::{GL_Settings_Snapshot, GL_State};
 
-pub const GL_Pzo_Tag: &str = "b42.22.2-20261128-1554-52286a9f";
-pub const GL_Pzo_Zip_Sha: &str = "78127e329d0015213c397ef604e4d87ecc16fca2519da90ebc71b3c493890f00";
-pub const GL_Pzo_Jar_Sha: &str = "3c4a7c5f149d784758c6fb5f8fa85f3a21d572e38bc081400e89035f8120d287";
+pub const GL_Pzo_Tag: &str = "b42.23.0-20261217-1945-2f1dd6da";
+pub const GL_Pzo_Zip_Sha: &str = "a1e39c370bb1e0e399046a4fb48916acf3f0484951451750622cb0eba413d035";
+pub const GL_Pzo_Jar_Sha: &str = "88987df1947615122ef2e565f16ea61ad8c090e32107efed7511416ca45e436f";
 pub const GL_Pzo_Arg: &str = "-javaagent:pzopt/agent/pzopt-agent.jar";
 pub const GL_Pzo_List: &str = "pzopt-files.txt";
 pub const GL_Pzo_Props: &str = "pzopt.properties";
 pub const GL_Pzo_Props_Text: &str = "enhancementsEnabled=false\r\nupdateCheck=false\r\nupdateFromWorkshop=false\r\ngcMode=stock\r\ngcHeap=game\r\naotCache=false\r\njitSteady=false\r\nfogPass=false\r\n";
 pub const GL_Pzo_Backup: &str = "ProjectZomboid64.json.pzopt-backup";
-const GL_Pzo_Asset: &str = "pzopt-3d39148846-classes.zip";
+const GL_Pzo_Asset: &str = "pzopt-bda9fe80f6-classes.zip";
 const GL_Pzo_Installed: &str = "pzopt-installed.txt";
 const GL_Pzo_Agent: &str = "pzopt-agent";
 const GL_Pzo_Lua: [&str; 2] = ["media/lua/client/pzopt", "media/lua/shared/pzopt"];

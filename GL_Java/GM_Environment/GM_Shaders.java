@@ -1,6 +1,7 @@
 package GL_Java.GM_Environment;
 
 import java.util.ArrayList;
+import java.util.List;
 
 import org.lwjgl.opengl.GL11;
 import org.lwjgl.opengl.GL13;
@@ -437,7 +438,7 @@ final class GM_Shaders {
         IsoCell cell = world == null ? null : world.currentCell;
         if (cell != null) {
             if (GameClient.client) {
-                ArrayList<IsoPlayer> others = GameClient.instance.getPlayers();
+                List<IsoPlayer> others = GameClient.instance.getPlayers();
                 for (int i = 0; others != null && i < others.size() && next < GM_Track_Count; i++) {
                     IsoPlayer other = others.get(i);
                     if (other != null && !other.isLocalPlayer()) {
