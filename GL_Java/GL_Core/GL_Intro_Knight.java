@@ -241,7 +241,7 @@ final class GL_Intro_Knight {
                 GL_Intro_Draw.GL_Sprite(cloud, boltX + (GL_Knight_Cloud_X[c] + sway) * unit, boltY + GL_Knight_Cloud_Y[c] * unit, unit, false);
             }
         }
-        if (phase == GL_Phase_Strike && tick < GL_Knight_Bolt.length && GL_Knight_Bolt[tick] == 1) {
+        if (phase == GL_Phase_Strike && GL_Knight_Bolt[tick] == 1) {
             GL_Intro_Draw.GL_Sprite(art.bolt, boltX, boltY, unit, false);
         }
         if (phase == GL_Phase_Waves) {

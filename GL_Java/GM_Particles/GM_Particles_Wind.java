@@ -14,7 +14,7 @@ final class GM_Particles_Wind {
         float gust = 0.55f * (float) Math.sin(time * 1.2f)
             + 0.30f * (float) Math.sin(time * 3.0f + 1.7f)
             + 0.15f * (float) Math.sin(time * 6.0f + 0.5f);
-        float speed = climate.getWindIntensity() * Math.max(0.0f, 2.0f + gust);
+        float speed = climate.getWindIntensity() * (2.0f + gust);
         float angle = climate.getWindAngleRadians();
         GM_Wind_X = (float) Math.cos(angle) * speed;
         GM_Wind_Y = (float) Math.sin(angle) * speed;

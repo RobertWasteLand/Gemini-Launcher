@@ -76,13 +76,13 @@ local function GL_Menu_Stop(screen, why)
     MainScreen.instantiate = GL_Instantiate
     MainScreen.prerender = GL_Prerender
     MainScreen.onGainJoypadFocus = GL_Focus
-    for _, item in ipairs(screen and screen.GL_Items or {}) do
+    for _, item in ipairs(screen.GL_Items or {}) do
         item.prerender = GL_Label_Prerender
         item:setX(item.GL_Home_X)
         item:setY(item.GL_Home_Y)
         item:setHeight(item.GL_Home_H)
     end
-    if screen and screen.GL_Panel_H then
+    if screen.GL_Panel_H then
         screen.bottomPanel:setHeight(screen.GL_Panel_H)
     end
     print("[GL_Java] GL_Core menu off: " .. tostring(why))

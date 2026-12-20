@@ -64,7 +64,7 @@ final class GM_Particles_Effect {
             this.dirX = GM_Out[3];
             this.dirY = GM_Out[4];
         } else if (this.kind == GM_Fly) {
-            float t = this.flight > 0.0f ? (float) Math.min(1.0, this.age / this.flight) : 1.0f;
+            float t = this.flight > 0.0f ? (float) (this.age / this.flight) : 1.0f;
             this.x = this.fromX + (this.toX - this.fromX) * t;
             this.y = this.fromY + (this.toY - this.fromY) * t;
             this.z = this.fromZ + (this.toZ - this.fromZ) * t + d.arc * 4.0f * t * (1.0f - t);
@@ -96,8 +96,7 @@ final class GM_Particles_Effect {
     }
 
     private void GM_Spawn(GM_Particles_Pool pool, int count) {
-        IsoWorld world = IsoWorld.instance;
-        IsoCell cell = world == null ? null : world.currentCell;
+        IsoCell cell = IsoWorld.instance.currentCell;
         IsoGridSquare square = cell == null ? null : cell.getGridSquare((int) Math.floor(this.x), (int) Math.floor(this.y), (int) Math.floor(this.z));
         ColorInfo light = this.def.lit && square != null ? square.getLightInfo(IsoCamera.frameState.playerIndex) : null;
         float r = light == null ? 1.0f : light.r;

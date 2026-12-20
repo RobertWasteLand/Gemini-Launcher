@@ -200,7 +200,8 @@ async fn GL_Status_Get(app: AppHandle) -> Result<GL_Status, String> {
 
 #[tauri::command]
 async fn GL_Option_Set(app: AppHandle, id: String, value: String) -> Result<GL_Status, String> {
-    if let Some(feature) = GL_Features::GL_Feature_Find(&id) {
+    let feature = GL_Features::GL_Feature_Find(&id);
+    if let Some(feature) = feature {
         if !GL_Features::GL_Feature_Valid(feature, &value) {
             return Err(format!("{} can't be set to {value}.", feature.name));
         }
@@ -218,13 +219,12 @@ async fn GL_Option_Set(app: AppHandle, id: String, value: String) -> Result<GL_S
             return Err(format!("{} can't be set to {value}.", option.label));
         }
     }
-    let environment = GL_Features::GL_Feature_Find(&id).is_some();
     let patches = [GL_Options::GL_Option_Fixes, GL_Options::GL_Option_Pzo, GL_Options::GL_Option_Patches].contains(&id.as_str())
         && value == GL_Options::GL_Value_On;
     GL_Settings_Change(&app, |s| {
         s.options.insert(id, value);
     })?;
-    if environment {
+    if feature.is_some() {
         GL_Cfg_Changed(&app)?;
     }
     if patches {
@@ -284,9 +284,6 @@ async fn GL_Play(app: AppHandle) -> Result<GL_Status, String> {
     let worker = app.clone();
     tauri::async_runtime::spawn_blocking(move || {
         let state = worker.state::<GL_State>();
-        if state.updating.load(Ordering::SeqCst) {
-            return Err("The launcher is updating. Play will be ready in a moment.".to_owned());
-        }
         if state.busy.swap(true, Ordering::SeqCst) {
             return Err("Already launching.".to_owned());
         }

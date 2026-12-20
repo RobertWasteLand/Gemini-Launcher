@@ -31,7 +31,7 @@ final class GM_Particles_Pool {
     }
 
     int GM_Spawn(int want, float px, float py, float pz, float dirX, float dirY, float tr, float tg, float tb, boolean out, int who) {
-        int made = Math.max(0, Math.min(want, GM_Particles.GM_Ceiling() - GM_Particles.GM_Alive()));
+        int made = Math.min(want, GM_Particles.GM_Ceiling() - GM_Particles.GM_Alive());
         SplittableRandom random = GM_Particles.GM_Random;
         GM_Particles_Def d = this.def;
         for (int i = 0; i < made; i++) {

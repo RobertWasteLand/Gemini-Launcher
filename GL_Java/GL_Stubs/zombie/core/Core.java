@@ -67,4 +67,12 @@ public final class Core {
     public boolean getOptionVSync() {
         return false;
     }
+
+    public boolean isTutorial() {
+        return false;
+    }
+
+    public int getOptionControllerButtonStyle() {
+        return 0;
+    }
 }

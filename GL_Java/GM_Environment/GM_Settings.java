@@ -40,7 +40,7 @@ final class GM_Settings {
 
     private static boolean GM_Any(int[] values, int... features) {
         for (int feature : features) {
-            if (feature < 0 || feature >= values.length || values[feature] > 0) {
+            if (feature < 0 || values[feature] > 0) {
                 return true;
             }
         }
@@ -57,7 +57,7 @@ final class GM_Settings {
     }
 
     int GM_Value(int feature, int fallback) {
-        return feature >= 0 && feature < values.length ? values[feature] : fallback;
+        return feature >= 0 ? values[feature] : fallback;
     }
 
     boolean GM_On(int feature) {

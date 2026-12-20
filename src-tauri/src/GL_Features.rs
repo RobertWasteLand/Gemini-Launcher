@@ -17,7 +17,6 @@ pub enum GL_Feature_Kind {
     Slider,
 }
 
-#[derive(Debug, Clone)]
 pub struct GL_Feature {
     pub id: String,
     pub kind: GL_Feature_Kind,

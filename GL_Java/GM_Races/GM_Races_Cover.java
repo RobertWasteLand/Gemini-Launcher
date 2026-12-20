@@ -90,7 +90,7 @@ final class GM_Races_Cover {
         }
         GM_Worn worn = GM_Worn_On.get(d.parent);
         ModelInstance mi = d.modelInstance;
-        if (worn == null || !worn.open || mi == null || mi.getItemVisual() == null) {
+        if (worn == null || !worn.open || mi.getItemVisual() == null) {
             return;
         }
         int n = worn.count;
@@ -115,7 +115,7 @@ final class GM_Races_Cover {
         }
         int n = worn.count;
         Object[] items = worn.items;
-        for (int i = 0; i < n && i < items.length; i++) {
+        for (int i = 0; i < n; i++) {
             if (GM_Verdict(extra, items[i])) {
                 return true;
             }
@@ -314,9 +314,6 @@ final class GM_Races_Cover {
 
     static double[] GM_Measure(GM_Extra extra, double[] points, int[] tris) {
         int en = extra.corners.length / 9;
-        if (en == 0) {
-            return null;
-        }
         double[] item = new double[9];
         double[] box = new double[6];
         double[] hit = new double[3];
@@ -329,11 +326,11 @@ final class GM_Races_Cover {
                 }
             }
             GM_Box(item, 0, box, 0);
-            if (!GM_Overlap(box, 0, extra.around, 0)) {
+            if (!GM_Overlap(box, extra.around, 0)) {
                 continue;
             }
             for (int i = 0; i < en; i++) {
-                if (!GM_Overlap(box, 0, extra.boxes, i * 6)) {
+                if (!GM_Overlap(box, extra.boxes, i * 6)) {
                     continue;
                 }
                 int o = i * 9;
@@ -456,9 +453,9 @@ final class GM_Races_Cover {
         }
     }
 
-    private static boolean GM_Overlap(double[] one, int o, double[] two, int t) {
+    private static boolean GM_Overlap(double[] one, double[] two, int t) {
         for (int a = 0; a < 3; a++) {
-            if (one[o + 3 + a] < two[t + a] || one[o + a] > two[t + 3 + a]) {
+            if (one[3 + a] < two[t + a] || one[a] > two[t + 3 + a]) {
                 return false;
             }
         }

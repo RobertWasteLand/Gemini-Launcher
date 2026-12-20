@@ -16,7 +16,7 @@ use crate::GL_Options::{GL_Option_Fixes, GL_Patch_On};
 use crate::{GL_Settings_Snapshot, GL_State};
 
 pub const GL_Fixes_Version: &str = "0.3.15";
-pub const GL_Fixes_Game: &str = "42.23.0";
+const GL_Fixes_Game: &str = "42.23.0";
 pub const GL_Fixes_Zip_Sha: &str = "dfe737a9aea2cdefa90160cac108e32e0d20b5bd90f54ec3cbb10d634a14d2fa";
 pub const GL_Fixes_Jar_Sha: &str = "88987df1947615122ef2e565f16ea61ad8c090e32107efed7511416ca45e436f";
 pub const GL_Fixes_Folder: &str = ".mdc-patches";
@@ -60,7 +60,7 @@ pub struct GL_Fixes_Package {
     pub manifest: Value,
 }
 
-#[derive(Serialize, Deserialize, Clone, PartialEq, Debug)]
+#[derive(Serialize, Deserialize, Clone, PartialEq)]
 pub struct GL_Fixes_Jar {
     pub size: u64,
     pub modified: u64,
@@ -73,13 +73,13 @@ pub fn GL_Fixes_Url() -> String {
     )
 }
 
-pub fn GL_Fixes_Zip_Path() -> Option<PathBuf> {
-    GL_Config_Dir().map(|dir| dir.join(GL_Fixes_Zip_File))
+pub fn GL_Zip_Read(file: &str, sha: &str) -> Option<Vec<u8>> {
+    let bytes = fs::read(GL_Config_Dir()?.join(file)).ok()?;
+    (GL_Hash_Bytes(&bytes) == sha).then_some(bytes)
 }
 
 pub fn GL_Fixes_Zip_Read() -> Option<Vec<u8>> {
-    let bytes = fs::read(GL_Fixes_Zip_Path()?).ok()?;
-    (GL_Hash_Bytes(&bytes) == GL_Fixes_Zip_Sha).then_some(bytes)
+    GL_Zip_Read(GL_Fixes_Zip_File, GL_Fixes_Zip_Sha)
 }
 
 pub fn GL_Fixes_On(settings: &GL_Settings) -> bool {
@@ -94,7 +94,7 @@ pub fn GL_Fixes_Variant_Pick(total_gb: u64) -> GL_Fixes_Variant {
     }
 }
 
-pub fn GL_Fixes_Module(variant: GL_Fixes_Variant) -> &'static str {
+fn GL_Fixes_Module(variant: GL_Fixes_Variant) -> &'static str {
     match variant {
         GL_Fixes_Variant::Standard => "client-fixes-standard",
         GL_Fixes_Variant::Lowmem => "client-fixes-lowmem",
@@ -146,10 +146,7 @@ fn GL_Fixes_Matches(manifest: &Value, key: &str, bytes: &[u8]) -> bool {
         .is_some_and(|sha| sha.eq_ignore_ascii_case(&GL_Hash_Bytes(bytes)))
 }
 
-pub fn GL_Fixes_Unpack(zip: &[u8], zip_sha: &str, jar_sha: &str) -> Result<GL_Fixes_Package, String> {
-    if GL_Hash_Bytes(zip) != zip_sha {
-        return Err("the download isn't the release the launcher expects".to_owned());
-    }
+pub fn GL_Fixes_Unpack(zip: &[u8], jar_sha: &str) -> Result<GL_Fixes_Package, String> {
     let mut archive = ZipArchive::new(Cursor::new(zip)).map_err(|e| format!("the download isn't a zip ({e})"))?;
     let manifest: Value = serde_json::from_slice(&GL_Fixes_Entry(&mut archive, GL_Fixes_Manifest)?)
         .map_err(|e| format!("{GL_Fixes_Manifest} in the download couldn't be read ({e})"))?;
@@ -275,12 +272,16 @@ pub async fn GL_Fixes_Fetch(url: &str, timeout: Duration) -> Result<Vec<u8>, Str
     response.bytes().await.map(|bytes| bytes.to_vec()).map_err(|e| e.to_string())
 }
 
-pub fn GL_Fixes_Save(path: Option<PathBuf>, bytes: &[u8]) -> io::Result<()> {
-    let path = path.ok_or_else(|| io::Error::from(io::ErrorKind::NotFound))?;
-    if let Some(parent) = path.parent() {
-        fs::create_dir_all(parent)?;
+pub async fn GL_Zip_Fetch(file: &str, sha: &str, url: &str, timeout: Duration) {
+    if GL_Zip_Read(file, sha).is_some() {
+        return;
     }
-    GL_File_Write(&path, bytes)
+    let (Some(dir), Ok(bytes)) = (GL_Config_Dir(), GL_Fixes_Fetch(url, timeout).await) else {
+        return;
+    };
+    if GL_Hash_Bytes(&bytes) == sha && fs::create_dir_all(&dir).is_ok() {
+        let _ = GL_File_Write(&dir.join(file), &bytes);
+    }
 }
 
 pub fn GL_Fixes_Start(app: &AppHandle) {
@@ -290,13 +291,7 @@ pub fn GL_Fixes_Start(app: &AppHandle) {
     }
     let app = app.clone();
     tauri::async_runtime::spawn(async move {
-        if GL_Fixes_Zip_Read().is_none() {
-            if let Ok(bytes) = GL_Fixes_Fetch(&GL_Fixes_Url(), GL_Fixes_Timeout).await {
-                if GL_Hash_Bytes(&bytes) == GL_Fixes_Zip_Sha {
-                    let _ = GL_Fixes_Save(GL_Fixes_Zip_Path(), &bytes);
-                }
-            }
-        }
+        GL_Zip_Fetch(GL_Fixes_Zip_File, GL_Fixes_Zip_Sha, &GL_Fixes_Url(), GL_Fixes_Timeout).await;
         app.state::<GL_State>().fixes_busy.store(false, Ordering::SeqCst);
     });
 }

@@ -6,8 +6,8 @@ use crate::GL_Buddy::GL_File_Write;
 use crate::GL_Config::GL_Settings;
 use crate::GL_Options::{GL_Option_Patcher, GL_Patch_On};
 
-pub const GL_Patcher_Key: &str = "textureCompression";
-pub const GL_Patcher_Wanted: &str = "true";
+const GL_Patcher_Key: &str = "textureCompression";
+const GL_Patcher_Wanted: &str = "true";
 
 pub fn GL_Patcher_On(settings: &GL_Settings) -> bool {
     GL_Patch_On(settings, GL_Option_Patcher)
@@ -19,7 +19,7 @@ pub fn GL_Patcher_Read(text: &str) -> Option<&str> {
         .map(str::trim)
 }
 
-pub fn GL_Patcher_Write(text: &str, value: &str) -> String {
+fn GL_Patcher_Write(text: &str, value: &str) -> String {
     text.split_inclusive('\n')
         .map(|line| {
             let body = line.trim_end_matches(['\r', '\n']);

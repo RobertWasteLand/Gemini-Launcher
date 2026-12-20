@@ -1,4 +1,3 @@
-#[derive(Debug, Clone, PartialEq)]
 pub enum GL_Vdf_Value {
     Str(String),
     Obj(Vec<(String, GL_Vdf_Value)>),

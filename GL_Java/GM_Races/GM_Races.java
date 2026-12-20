@@ -206,7 +206,7 @@ public final class GM_Races {
     public static void GM_Shadow_Start(Object owner) {
         GM_Shadow_Owner = null;
         try {
-            if (GM_Now.length == 0 || GM_Off_Now || !(owner instanceof IHumanVisual h)) {
+            if (!(owner instanceof IHumanVisual h)) {
                 return;
             }
             GM_Races_Race race = GM_Race_Of(h.getHumanVisual());
@@ -254,7 +254,7 @@ public final class GM_Races {
 
     public static void GM_Shadow_Corpse(Object model, Object shadow, boolean ragdoll) {
         try {
-            if (GM_Now.length == 0 || GM_Off_Now || !(model instanceof IHumanVisual h) || !(shadow instanceof ShadowParams s)) {
+            if (!(model instanceof IHumanVisual h) || !(shadow instanceof ShadowParams s)) {
                 return;
             }
             GM_Races_Race race = GM_Race_Of(h.getHumanVisual());

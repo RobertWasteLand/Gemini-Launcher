@@ -239,7 +239,7 @@ final class GM_Races_Race {
     }
 
     static String GM_Short(String bone) {
-        if (bone == null || !bone.startsWith("Bip01_")) {
+        if (!bone.startsWith("Bip01_")) {
             return "";
         }
         String rest = bone.substring(6);

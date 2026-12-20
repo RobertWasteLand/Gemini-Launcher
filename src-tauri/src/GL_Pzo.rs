@@ -9,17 +9,17 @@ use tauri::{AppHandle, Manager};
 use zip::ZipArchive;
 
 use crate::GL_Buddy::{GL_File_Place, GL_File_Write, GL_Hash_Bytes, GL_Key, GL_Place_Error};
-use crate::GL_Config::{GL_Config_Dir, GL_Settings};
-use crate::GL_Fixes::{GL_Fixes_Fetch, GL_Fixes_Foreign, GL_Fixes_Launch_Json, GL_Fixes_Save};
+use crate::GL_Config::GL_Settings;
+use crate::GL_Fixes::{GL_Fixes_Foreign, GL_Fixes_Launch_Json, GL_Zip_Fetch, GL_Zip_Read};
 use crate::GL_Options::{GL_Option_Pzo, GL_Patch_On};
 use crate::{GL_Settings_Snapshot, GL_State};
 
-pub const GL_Pzo_Tag: &str = "b42.23.0-20261217-1945-2f1dd6da";
+const GL_Pzo_Tag: &str = "b42.23.0-20261217-1945-2f1dd6da";
 pub const GL_Pzo_Zip_Sha: &str = "a1e39c370bb1e0e399046a4fb48916acf3f0484951451750622cb0eba413d035";
 pub const GL_Pzo_Jar_Sha: &str = "88987df1947615122ef2e565f16ea61ad8c090e32107efed7511416ca45e436f";
 pub const GL_Pzo_Arg: &str = "-javaagent:pzopt/agent/pzopt-agent.jar";
 pub const GL_Pzo_List: &str = "pzopt-files.txt";
-pub const GL_Pzo_Props: &str = "pzopt.properties";
+const GL_Pzo_Props: &str = "pzopt.properties";
 pub const GL_Pzo_Props_Text: &str = "enhancementsEnabled=false\r\nupdateCheck=false\r\nupdateFromWorkshop=false\r\ngcMode=stock\r\ngcHeap=game\r\naotCache=false\r\njitSteady=false\r\nfogPass=false\r\n";
 pub const GL_Pzo_Backup: &str = "ProjectZomboid64.json.pzopt-backup";
 const GL_Pzo_Asset: &str = "pzopt-bda9fe80f6-classes.zip";
@@ -50,13 +50,8 @@ pub fn GL_Pzo_Url() -> String {
     format!("https://github.com/xD3I/PZ_Optimization/releases/download/{GL_Pzo_Tag}/{GL_Pzo_Asset}")
 }
 
-pub fn GL_Pzo_Zip_Path() -> Option<PathBuf> {
-    GL_Config_Dir().map(|dir| dir.join(GL_Pzo_Zip_File))
-}
-
 pub fn GL_Pzo_Zip_Read() -> Option<Vec<u8>> {
-    let bytes = fs::read(GL_Pzo_Zip_Path()?).ok()?;
-    (GL_Hash_Bytes(&bytes) == GL_Pzo_Zip_Sha).then_some(bytes)
+    GL_Zip_Read(GL_Pzo_Zip_File, GL_Pzo_Zip_Sha)
 }
 
 pub fn GL_Pzo_On(settings: &GL_Settings) -> bool {
@@ -196,13 +191,7 @@ pub fn GL_Pzo_Start(app: &AppHandle) {
     }
     let app = app.clone();
     tauri::async_runtime::spawn(async move {
-        if GL_Pzo_Zip_Read().is_none() {
-            if let Ok(bytes) = GL_Fixes_Fetch(&GL_Pzo_Url(), GL_Pzo_Timeout).await {
-                if GL_Hash_Bytes(&bytes) == GL_Pzo_Zip_Sha {
-                    let _ = GL_Fixes_Save(GL_Pzo_Zip_Path(), &bytes);
-                }
-            }
-        }
+        GL_Zip_Fetch(GL_Pzo_Zip_File, GL_Pzo_Zip_Sha, &GL_Pzo_Url(), GL_Pzo_Timeout).await;
         app.state::<GL_State>().pzo_busy.store(false, Ordering::SeqCst);
     });
 }

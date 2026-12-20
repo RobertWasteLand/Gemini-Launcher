@@ -71,7 +71,7 @@ final class GM_Races_Shape {
             GM_Races_Cover.GM_Palette(data);
             AnimatedModel.AnimatedModelInstanceRenderData d = (AnimatedModel.AnimatedModelInstanceRenderData) data;
             ModelInstance mi = d.modelInstance;
-            if (mi == null || mi.model == null || mi.model.isStatic || mi.animPlayer == null || d.matrixPalette == null || !mi.animPlayer.isReady()) {
+            if (mi == null || mi.model == null || mi.model.isStatic || mi.animPlayer == null || !mi.animPlayer.isReady()) {
                 GM_Unshape(data);
                 return;
             }
@@ -174,9 +174,6 @@ final class GM_Races_Shape {
 
     private static GM_Races_Rig GM_Rig(Object animationPlayer, GM_Races_Race race) {
         SkinningData sd = ((AnimationPlayer) animationPlayer).getSkinningData();
-        if (sd == null) {
-            return null;
-        }
         Map<GM_Races_Race, GM_Races_Rig> byRace = GM_Rigs.get(sd);
         if (byRace == null) {
             byRace = new HashMap<>();
@@ -185,7 +182,7 @@ final class GM_Races_Shape {
         GM_Races_Rig rig = byRace.get(race);
         if (rig == null) {
             int n = sd.boneOffset.size();
-            if (n > GM_Most || sd.skeletonHierarchy.size() < n) {
+            if (n > GM_Most) {
                 return null;
             }
             String[] names = GM_Names(sd, n);
@@ -194,7 +191,7 @@ final class GM_Races_Shape {
                 parent[b] = sd.skeletonHierarchy.get(b);
             }
             ModelManager manager = ModelManager.instance;
-            int sex = manager != null && manager.femaleModel != null && manager.femaleModel.tag == sd ? 1 : 0;
+            int sex = manager.femaleModel != null && manager.femaleModel.tag == sd ? 1 : 0;
             rig = new GM_Races_Rig(names, parent, GM_Offsets_Of(sd), race, sex);
             byRace.put(race, rig);
         }
@@ -323,8 +320,8 @@ final class GM_Races_Shape {
     }
 
     static boolean GM_Drawn(Object player, int bone, float[] out) {
-        GM_Races_Pose pose = player == null || GM_Poses.isEmpty() ? null : GM_Poses.get(player);
-        if (pose == null || bone < 0 || bone >= pose.rig.n || out == null || out.length < 3) {
+        GM_Races_Pose pose = GM_Poses.get(player);
+        if (pose == null || bone >= pose.rig.n) {
             return false;
         }
         float[] drawn = pose.drawn[pose.front];
@@ -336,7 +333,7 @@ final class GM_Races_Shape {
 
     static void GM_Bone(Object player, String bone, Object transform) {
         try {
-            if (GM_Poses.isEmpty() || player == null || bone == null || transform == null || GM_Races.GM_Is_Off()) {
+            if (GM_Poses.isEmpty() || player == null || bone == null || GM_Races.GM_Is_Off()) {
                 return;
             }
             GM_Races_Pose pose = GM_Poses.get(player);

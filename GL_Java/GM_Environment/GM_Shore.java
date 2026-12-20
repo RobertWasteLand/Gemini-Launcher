@@ -19,9 +19,8 @@ final class GM_Shore {
     }
 
     static void GM_Refresh() {
-        IsoWorld world = IsoWorld.instance;
-        IsoCell cell = world == null ? null : world.currentCell;
-        if (cell == null || cell.chunkMap == null) {
+        IsoCell cell = IsoWorld.instance.currentCell;
+        if (cell == null) {
             return;
         }
         long start = System.nanoTime();

@@ -49,13 +49,7 @@ pub fn GL_Addon_Valid(value: &str) -> bool {
 }
 
 pub fn GL_Addon_Enabled(settings: &GL_Settings, addon: &GL_Addon) -> bool {
-    addon.required
-        || settings
-            .options
-            .get(addon.id)
-            .filter(|v| GL_Addon_Valid(v))
-            .map(|v| v == GL_Value_On)
-            .unwrap_or(true)
+    addon.required || settings.options.get(addon.id).is_none_or(|v| v != GL_Value_Off)
 }
 
 pub fn GL_Addons_Sorted() -> Vec<&'static GL_Addon> {

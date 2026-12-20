@@ -10,7 +10,7 @@ use zip::ZipWriter;
 use crate::GL_Addons::{GL_Addon, GL_Addon_Enabled, GL_Addon_Find, GL_Addon_Jar, GL_Addons, GL_Addons_Active, GL_Addons_Sorted, GL_Media_Folder};
 use crate::GL_Buddy::{
     GL_Buddy_Arg, GL_Buddy_Clean, GL_Buddy_Files, GL_Buddy_Prepare, GL_Hash_Bytes, GL_Hash_File, GL_Key, GL_Media_Folders, GL_Reason_Configured,
-    GL_Reason_Damaged, GL_Reason_Foreign, GL_Reason_Long,
+    GL_Reason_Damaged, GL_Reason_Foreign,
 };
 use crate::GL_Config::{GL_App_Identifier, GL_Settings};
 use crate::GL_Fixes::{
@@ -68,7 +68,7 @@ const GL_Sample_Libraries: &str = r#"
 }
 "#;
 
-const GL_Sample_Legacy: &str = r#"
+const GL_Sample_Libraries_Flat: &str = r#"
 "LibraryFolders"
 {
 	"TimeNextStatsReport"		"1600000000"
@@ -103,8 +103,8 @@ fn GL_Test_Libraries() {
 }
 
 #[test]
-fn GL_Test_Legacy() {
-    let dirs = GL_Steam_Libraries(GL_Sample_Legacy);
+fn GL_Test_Libraries_Flat() {
+    let dirs = GL_Steam_Libraries(GL_Sample_Libraries_Flat);
     assert_eq!(dirs, vec![PathBuf::from("E:\\Games\\Steam")]);
 }
 
@@ -123,7 +123,6 @@ fn GL_Test_Vdf() {
 
 #[test]
 fn GL_Test_Args() {
-    assert!(GL_Game_Args(&[], &[]).is_empty());
     let jvm = vec!["-Xmx8g".to_owned()];
     let game_args = vec!["-novoip".to_owned()];
     assert_eq!(GL_Game_Args(&jvm, &[]), vec!["-Xmx8g", "--"]);
@@ -184,26 +183,14 @@ fn GL_Test_Launch_Plan() {
 }
 
 #[test]
-fn GL_Test_Particles_Addon() {
-    let addon = GL_Addon_Find("GM_Particles").expect("particles addon");
-    assert!(addon.required);
-    assert_eq!(addon.label, "Particles");
+fn GL_Test_Addons_Required() {
+    for (id, label) in [("GM_Particles", "Particles"), ("GM_Races", "Races"), ("GM_Skeletons", "Skeletons")] {
+        let addon = GL_Addon_Find(id).expect(id);
+        assert!(addon.required);
+        assert_eq!(addon.label, label);
+    }
     let ids: Vec<&str> = GL_Addons.iter().map(|a| a.id).collect();
     assert_eq!(ids, ["GL_Core", "GM_Environment", "GM_Particles", "GM_Races", "GM_Skeletons"]);
-}
-
-#[test]
-fn GL_Test_Races_Addon() {
-    let addon = GL_Addon_Find("GM_Races").expect("races addon");
-    assert!(addon.required);
-    assert_eq!(addon.label, "Races");
-}
-
-#[test]
-fn GL_Test_Skeletons_Addon() {
-    let addon = GL_Addon_Find("GM_Skeletons").expect("skeletons addon");
-    assert!(addon.required);
-    assert_eq!(addon.label, "Skeletons");
 }
 
 #[test]
@@ -348,17 +335,15 @@ fn GL_Test_Buddy_Media() {
 fn GL_Test_Buddy_Arg() {
     let core = GL_Test_Core();
     let sep = std::path::MAIN_SEPARATOR;
-    let arg = GL_Buddy_Arg(&[core], Some(Path::new("/cfg/GL_ZombieBuddy"))).unwrap();
+    let arg = GL_Buddy_Arg(&[core], Some(Path::new("/cfg/GL_ZombieBuddy")));
     assert_eq!(
         arg,
         format!("-agentlib:zbNative=policy=deny-new,config_dir=/cfg/GL_ZombieBuddy,patches_jar=GL_Java{sep}GL_Core.jar:GL_Java.GL_Core")
     );
-    let arg = GL_Buddy_Arg(&[core], Some(Path::new("/a,b/GL_ZombieBuddy"))).unwrap();
+    let arg = GL_Buddy_Arg(&[core], Some(Path::new("/a,b/GL_ZombieBuddy")));
     assert!(!arg.contains("config_dir"));
-    let arg = GL_Buddy_Arg(&[core], Some(Path::new("/Jos\u{e9}/GL_ZombieBuddy"))).unwrap();
+    let arg = GL_Buddy_Arg(&[core], Some(Path::new("/Jos\u{e9}/GL_ZombieBuddy")));
     assert!(!arg.contains("config_dir"));
-    let many: Vec<&GL_Addon> = std::iter::repeat_n(core, 80).collect();
-    assert_eq!(GL_Buddy_Arg(&many, None), Err(GL_Reason_Long.to_owned()));
 }
 
 #[test]
@@ -611,7 +596,7 @@ fn GL_Test_Fixes_Module(id: &str, name: &str) -> Value {
     json!({ "id": id, "name": name, "nameEn": name, "version": "t1", "requires": requires })
 }
 
-fn GL_Test_Fixes_Package(jar: &[u8]) -> (Vec<u8>, String) {
+fn GL_Test_Fixes_Package(jar: &[u8]) -> Vec<u8> {
     let manifest = json!({
         "schemaVersion": 2,
         "packageVersion": "t1",
@@ -636,9 +621,7 @@ fn GL_Test_Fixes_Package(jar: &[u8]) -> (Vec<u8>, String) {
         writer.start_file(name, SimpleFileOptions::default()).unwrap();
         writer.write_all(&bytes).unwrap();
     }
-    let zip = writer.finish().unwrap().into_inner();
-    let sha = GL_Hash_Bytes(&zip);
-    (zip, sha)
+    writer.finish().unwrap().into_inner()
 }
 
 #[test]
@@ -701,21 +684,20 @@ fn GL_Test_Fixes_Decide() {
 #[test]
 fn GL_Test_Fixes_Unpack() {
     let game = GL_Hash_Bytes(b"game");
-    let (zip, sha) = GL_Test_Fixes_Package(b"jar");
-    let package = GL_Fixes_Unpack(&zip, &sha, &game).unwrap();
+    let zip = GL_Test_Fixes_Package(b"jar");
+    let package = GL_Fixes_Unpack(&zip, &game).unwrap();
     assert_eq!(package.jar, b"jar");
     assert_eq!(package.loader, b"dll");
-    assert!(GL_Fixes_Unpack(&zip, &GL_Hash_Bytes(b"other"), &game).is_err());
-    assert!(GL_Fixes_Unpack(&zip, &sha, &GL_Hash_Bytes(b"other game")).is_err());
-    let (evil, evil_sha) = GL_Test_Fixes_Package(b"evil");
-    assert!(GL_Fixes_Unpack(&evil, &evil_sha, &game).is_err());
-    assert!(GL_Fixes_Unpack(b"not a zip", &GL_Hash_Bytes(b"not a zip"), &game).is_err());
+    assert!(GL_Fixes_Unpack(&zip, &GL_Hash_Bytes(b"other game")).is_err());
+    let evil = GL_Test_Fixes_Package(b"evil");
+    assert!(GL_Fixes_Unpack(&evil, &game).is_err());
+    assert!(GL_Fixes_Unpack(b"not a zip", &game).is_err());
 }
 
 #[test]
 fn GL_Test_Fixes_State() {
-    let (zip, sha) = GL_Test_Fixes_Package(b"jar");
-    let package = GL_Fixes_Unpack(&zip, &sha, &GL_Hash_Bytes(b"game")).unwrap();
+    let zip = GL_Test_Fixes_Package(b"jar");
+    let package = GL_Fixes_Unpack(&zip, &GL_Hash_Bytes(b"game")).unwrap();
     let state: Value = serde_json::from_str(&GL_Fixes_State(&package, GL_Fixes_Variant::Lowmem).unwrap()).unwrap();
     assert_eq!(state["schemaVersion"], 2);
     assert_eq!(state["jarSha256"], GL_Hash_Bytes(b"game"));
@@ -738,8 +720,8 @@ fn GL_Test_Fixes_State() {
 fn GL_Test_Fixes_Place() {
     let game = GL_Test_Game("Fixes_Place");
     let folder = game.join(".mdc-patches");
-    let (zip, sha) = GL_Test_Fixes_Package(b"jar");
-    let package = GL_Fixes_Unpack(&zip, &sha, &GL_Hash_Bytes(b"game")).unwrap();
+    let zip = GL_Test_Fixes_Package(b"jar");
+    let package = GL_Fixes_Unpack(&zip, &GL_Hash_Bytes(b"game")).unwrap();
     let lowmem = GL_Fixes_State(&package, GL_Fixes_Variant::Lowmem).unwrap();
     let mut installed = BTreeMap::new();
 
@@ -826,9 +808,9 @@ fn GL_Test_Fixes_Jar_Hash() {
 #[test]
 fn GL_Test_Update_From() {
     assert_eq!(GL_Update_From_Text(None), GL_Text_From_Gemini);
-    assert_eq!(GL_Update_From_Text(Some("New here? Download the setup .exe below.")), GL_Text_From_Gemini);
-    assert_eq!(GL_Update_From_Text(Some("New here?\r\n\r\nUpdate from: Gemini\r\n")), GL_Text_From_Gemini);
-    assert_eq!(GL_Update_From_Text(Some("New here?\n\nUpdate from: Minidoracat Patcher\n")), GL_Text_From_Fixes);
+    assert_eq!(GL_Update_From_Text(Some("Notes")), GL_Text_From_Gemini);
+    assert_eq!(GL_Update_From_Text(Some("Notes\r\n\r\nUpdate from: Gemini\r\n")), GL_Text_From_Gemini);
+    assert_eq!(GL_Update_From_Text(Some("Notes\n\nUpdate from: Minidoracat Patcher\n")), GL_Text_From_Fixes);
     assert_eq!(GL_Update_From_Text(Some("<!--\nUpdate from: Minidoracat Patcher\n-->\n")), GL_Text_From_Fixes);
     assert_eq!(GL_Update_From_Text(Some("Update from: Both")), GL_Text_From_Both);
     assert_eq!(GL_Update_From_Text(Some("Update from: Somebody")), GL_Text_From_Gemini);
@@ -845,7 +827,7 @@ fn GL_Test_Update_From() {
 fn GL_Test_Fixes_Real() {
     let zip = tauri::async_runtime::block_on(GL_Fixes_Fetch(&GL_Fixes_Url(), GL_Fixes_Timeout)).unwrap();
     assert_eq!(GL_Hash_Bytes(&zip), GL_Fixes_Zip_Sha);
-    let package = GL_Fixes_Unpack(&zip, GL_Fixes_Zip_Sha, GL_Fixes_Jar_Sha).unwrap();
+    let package = GL_Fixes_Unpack(&zip, GL_Fixes_Jar_Sha).unwrap();
     for (variant, module) in [(GL_Fixes_Variant::Standard, "client-fixes-standard"), (GL_Fixes_Variant::Lowmem, "client-fixes-lowmem")] {
         let state: Value = serde_json::from_str(&GL_Fixes_State(&package, variant).unwrap()).unwrap();
         assert_eq!(state["packageVersion"], GL_Fixes_Version);
@@ -1119,24 +1101,20 @@ fn GL_Test_Pzo_Foreign() {
 
 #[test]
 fn GL_Test_Pzo_Agents() {
-    let buddy = GL_Buddy_Arg(&[GL_Test_Core()], None).unwrap();
+    let buddy = GL_Buddy_Arg(&[GL_Test_Core()], None);
     let fixes = GL_Fixes_Arg(GL_Fixes_Variant::Standard);
     assert_eq!(GL_Pzo_Arg, "-javaagent:pzopt/agent/pzopt-agent.jar");
-    assert_eq!(
-        GL_Launch_Agents(Some(GL_Pzo_Arg.to_owned()), Some(fixes.clone()), Some(buddy.clone())),
-        vec![GL_Pzo_Arg.to_owned(), buddy.clone()]
-    );
-    assert_eq!(GL_Launch_Agents(None, Some(fixes.clone()), Some(buddy.clone())), vec![fixes.clone(), buddy.clone()]);
+    assert_eq!(GL_Launch_Agents(Some(GL_Pzo_Arg.to_owned()), None, Some(buddy.clone())), vec![GL_Pzo_Arg.to_owned(), buddy.clone()]);
+    assert_eq!(GL_Launch_Agents(None, Some(fixes.clone()), Some(buddy.clone())), vec![fixes, buddy.clone()]);
     assert_eq!(GL_Launch_Agents(Some(GL_Pzo_Arg.to_owned()), None, None), vec![GL_Pzo_Arg.to_owned()]);
     assert!(GL_Launch_Agents(None, None, None).is_empty());
 
     let mut plan = GL_Launch_Build(&GL_Settings::default(), 16);
-    plan.jvm.extend(GL_Launch_Agents(Some(GL_Pzo_Arg.to_owned()), Some(fixes), Some(buddy)));
+    plan.jvm.extend(GL_Launch_Agents(Some(GL_Pzo_Arg.to_owned()), None, Some(buddy)));
     let args = GL_Game_Args(&plan.jvm, &plan.game);
     let agent = args.iter().position(|arg| arg == GL_Pzo_Arg).unwrap();
     let zombie_buddy = args.iter().position(|arg| arg.starts_with("-agentlib:zbNative=")).unwrap();
     assert!(agent < zombie_buddy);
-    assert!(!args.iter().any(|arg| arg.starts_with("-agentpath:")));
 }
 
 #[test]

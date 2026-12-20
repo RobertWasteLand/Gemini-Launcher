@@ -1,3 +1,4 @@
+use std::collections::BTreeMap;
 use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::Arc;
@@ -7,7 +8,7 @@ use tauri::{AppHandle, Emitter, Manager};
 
 use crate::GL_Addons::GL_Addon;
 use crate::GL_Config::GL_Settings;
-use crate::GL_Fixes::{GL_Fixes_Choice, GL_Fixes_Jar_Sha, GL_Fixes_Zip_Sha};
+use crate::GL_Fixes::{GL_Fixes_Choice, GL_Fixes_Jar_Sha};
 use crate::GL_Pzo::GL_Pzo_Choice;
 use crate::{GL_Addons, GL_Buddy, GL_Config, GL_Fixes, GL_Memory, GL_Options, GL_Patcher, GL_Process, GL_Pzo, GL_ReShade, GL_Steam};
 use crate::{GL_Cfg_Update, GL_Game_Dir, GL_Settings_Change, GL_Settings_Snapshot, GL_State};
@@ -103,6 +104,10 @@ fn GL_Console_Watch(app: AppHandle, mut watch: GL_Watch, running: Arc<AtomicBool
     }
 }
 
+fn GL_Installed_Save(app: &AppHandle, record: &BTreeMap<String, String>) -> Result<(), String> {
+    GL_Settings_Change(app, |s| s.installed = record.clone()).map_err(|e| format!("couldn't save the launcher's settings ({e})"))
+}
+
 fn GL_Addons_Prepare(app: &AppHandle, dir: &Path, addons: &[&'static GL_Addon]) -> Result<String, String> {
     let state = app.state::<GL_State>();
     let bundle = state
@@ -110,20 +115,14 @@ fn GL_Addons_Prepare(app: &AppHandle, dir: &Path, addons: &[&'static GL_Addon]) 
         .clone()
         .ok_or_else(|| GL_Buddy::GL_Reason_Damaged.to_owned())?;
     let mut installed = GL_Settings_Snapshot(&state).installed;
-    GL_Buddy::GL_Buddy_Prepare(&bundle, dir, addons, state.buddy_config.as_deref(), &mut installed, |record| {
-        GL_Settings_Change(app, |s| s.installed = record.clone())
-            .map_err(|e| format!("couldn't save the launcher's settings ({e})"))
-    })
+    GL_Buddy::GL_Buddy_Prepare(&bundle, dir, addons, state.buddy_config.as_deref(), &mut installed, |record| GL_Installed_Save(app, record))
 }
 
 fn GL_Fixes_Load(app: &AppHandle, dir: &Path, zip: &[u8], variant: GL_Fixes::GL_Fixes_Variant) -> Result<String, String> {
-    let package = GL_Fixes::GL_Fixes_Unpack(zip, GL_Fixes_Zip_Sha, GL_Fixes_Jar_Sha)?;
+    let package = GL_Fixes::GL_Fixes_Unpack(zip, GL_Fixes_Jar_Sha)?;
     let text = GL_Fixes::GL_Fixes_State(&package, variant)?;
     let mut installed = GL_Settings_Snapshot(&app.state::<GL_State>()).installed;
-    GL_Fixes::GL_Fixes_Place(dir, &package, &text, &mut installed, |record| {
-        GL_Settings_Change(app, |s| s.installed = record.clone())
-            .map_err(|e| format!("couldn't save the launcher's settings ({e})"))
-    })?;
+    GL_Fixes::GL_Fixes_Place(dir, &package, &text, &mut installed, |record| GL_Installed_Save(app, record))?;
     Ok(GL_Fixes::GL_Fixes_Arg(variant))
 }
 
@@ -167,10 +166,7 @@ fn GL_Pzo_Prepare(app: &AppHandle, dir: &Path, foreign: bool, jar: Option<&str>)
         }
         GL_Pzo_Choice::Load => {
             let mut installed = GL_Settings_Snapshot(&app.state::<GL_State>()).installed;
-            GL_Pzo::GL_Pzo_Place(dir, zip.as_deref().unwrap_or_default(), &mut installed, |record| {
-                GL_Settings_Change(app, |s| s.installed = record.clone())
-                    .map_err(|e| format!("couldn't save the launcher's settings ({e})"))
-            })
+            GL_Pzo::GL_Pzo_Place(dir, zip.as_deref().unwrap_or_default(), &mut installed, |record| GL_Installed_Save(app, record))
             .map(|()| GL_Pzo::GL_Pzo_Arg.to_owned())
             .map_err(|reason| format!("PZ Optimization is off: {reason}."))
         }
@@ -196,10 +192,7 @@ fn GL_ReShade_Prepare(app: &AppHandle, dir: &Path) -> Result<PathBuf, String> {
     };
     let base = config.join(GL_ReShade::GL_ReShade_Folder);
     let mut installed = GL_Settings_Snapshot(&state).installed;
-    GL_ReShade::GL_ReShade_Prepare(&bundle, GL_ReShade::GL_ReShade_Dll_Sha, dir, &base, &mut installed, |record| {
-        GL_Settings_Change(app, |s| s.installed = record.clone())
-            .map_err(|e| format!("couldn't save the launcher's settings ({e})"))
-    })?;
+    GL_ReShade::GL_ReShade_Prepare(&bundle, GL_ReShade::GL_ReShade_Dll_Sha, dir, &base, &mut installed, |record| GL_Installed_Save(app, record))?;
     Ok(base)
 }
 

@@ -91,7 +91,7 @@ final class GL_Intro_Draw {
         float scale = GL_Sharp(Math.min(GL_Screen_W / (float) texture.getWidth(), GL_Screen_H / (float) texture.getHeight()));
         float w = texture.getWidth() * scale;
         float h = texture.getHeight() * scale;
-        SpriteRenderer.instance.render(texture, Math.round((GL_Screen_W - w) / 2.0f), Math.round((GL_Screen_H - h) / 2.0f), w, h, 1.0f, 1.0f, 1.0f, Math.min(1.0f, alpha), null);
+        SpriteRenderer.instance.render(texture, Math.round((GL_Screen_W - w) / 2.0f), Math.round((GL_Screen_H - h) / 2.0f), w, h, 1.0f, 1.0f, 1.0f, alpha, null);
     }
 
     static void GL_Piece(Texture texture, float stageX, float stageY, float alpha) {
@@ -100,7 +100,7 @@ final class GL_Intro_Draw {
         }
         float x = GL_Stage_X + stageX * GL_Stage_Scale;
         float y = GL_Stage_Y + stageY * GL_Stage_Scale;
-        SpriteRenderer.instance.render(texture, x, y, texture.getWidth() * GL_Stage_Scale, texture.getHeight() * GL_Stage_Scale, 1.0f, 1.0f, 1.0f, Math.min(1.0f, alpha), null);
+        SpriteRenderer.instance.render(texture, x, y, texture.getWidth() * GL_Stage_Scale, texture.getHeight() * GL_Stage_Scale, 1.0f, 1.0f, 1.0f, alpha, null);
     }
 
     static void GL_Piece_Rows(Texture texture, float stageX, float stageY, int rowFrom, int rowTo, float r, float g, float b, float alpha) {
@@ -120,7 +120,7 @@ final class GL_Intro_Draw {
         float half = (bottom - top) * 0.5f;
         float middle = top + half;
         float from = left + half;
-        float to = Math.max(from, right - half);
+        float to = right - half;
         if (to - from < 1.0f) {
             from = (left + right) * 0.5f;
             to = from;

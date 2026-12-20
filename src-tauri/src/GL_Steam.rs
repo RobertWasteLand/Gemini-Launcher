@@ -4,7 +4,7 @@ use std::process::{Command, Stdio};
 use crate::GL_Process::GL_Process_Detach;
 use crate::GL_Vdf::{GL_Vdf_Parse, GL_Vdf_Value};
 
-pub const GL_App_Id: &str = "108600";
+const GL_App_Id: &str = "108600";
 pub const GL_Game_Exe: &str = "ProjectZomboid64.exe";
 const GL_Install_Default: &str = "ProjectZomboid";
 

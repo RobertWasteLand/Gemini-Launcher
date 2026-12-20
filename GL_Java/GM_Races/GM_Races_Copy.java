@@ -224,8 +224,7 @@ final class GM_Races_Copy {
         GM_Mask[] masks = new GM_Mask[2];
         for (int sex = 0; sex < 2; sex++) {
             try {
-                String found = ZomboidFileSystem.instance.getString(GM_Skins[sex]);
-                masks[sex] = GM_Mask_From(new File(found == null ? GM_Skins[sex] : found));
+                masks[sex] = GM_Mask_From(new File(ZomboidFileSystem.instance.getString(GM_Skins[sex])));
             } catch (Throwable t) {
                 masks[sex] = null;
             }
@@ -325,7 +324,7 @@ final class GM_Races_Copy {
         String which = race.bodyKey[sex];
         ModelManager manager = ModelManager.instance;
         Model human = sex == 1 ? manager.femaleModel : manager.maleModel;
-        if (which == null || !(race.model[sex] instanceof Model dwarf) || human == null || human.mesh == null || human.mesh.vb == null || !(human.tag instanceof SkinningData)) {
+        if (!(race.model[sex] instanceof Model dwarf) || human == null || human.mesh == null || human.mesh.vb == null || !(human.tag instanceof SkinningData)) {
             return null;
         }
         Object cached = GM_Cached(human.mesh.vb, which);
@@ -447,8 +446,7 @@ final class GM_Races_Copy {
             }
         }
         float[] moves = GM_Moves(hp, moved, pair);
-        GM_Mask[] masks = GM_Masks;
-        GM_Mask mask = masks == null ? null : masks[sex];
+        GM_Mask mask = GM_Masks[sex];
         int[] seen = GM_Visible(hu, h.elements, mask);
         int[] dwarfSeen = GM_Visible(GM_Points(d, d.uv, 2), elements, mask);
         if (seen == null || dwarfSeen == null) {
@@ -922,7 +920,7 @@ final class GM_Races_Copy {
         ModelInstance mi = (ModelInstance) itemInstance;
         SkinningData bones = (SkinningData) humanSkinning;
         ModelAttachment onParent = parent.getAttachmentById(mi.attachmentNameParent);
-        if (onParent == null && mi.parentBoneName != null) {
+        if (onParent == null) {
             onParent = parent.getAttachmentById(mi.parentBoneName);
         }
         String bone = onParent == null ? mi.parentBoneName : onParent.getBone();
@@ -936,7 +934,7 @@ final class GM_Races_Copy {
             local.mul(ModelInstanceRenderData.makeAttachmentTransform(onParent, step));
         }
         ModelAttachment self = mi.getAttachmentById(mi.attachmentNameSelf);
-        if (self == null && mi.parentBoneName != null) {
+        if (self == null) {
             self = mi.getAttachmentById(mi.parentBoneName);
         }
         if (self != null) {

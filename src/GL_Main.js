@@ -37,16 +37,19 @@ function GL_Message_Set(text, isError = false) {
   message.classList.toggle("GL_Error", isError);
 }
 
-async function GL_Option_Save(id, value, control) {
-  control.disabled = true;
+async function GL_Command_Run(name, values) {
   try {
-    GL_Status_Render(await GL_Invoke("GL_Option_Set", { id, value }));
+    GL_Status_Render(await GL_Invoke(name, values));
   } catch (error) {
     GL_Message_Set(String(error), true);
     await GL_Status_Refresh();
-  } finally {
-    control.disabled = false;
   }
+}
+
+async function GL_Option_Save(id, value, control) {
+  control.disabled = true;
+  await GL_Command_Run("GL_Option_Set", { id, value });
+  control.disabled = false;
 }
 
 function GL_Option_Toggle(option) {
@@ -97,7 +100,7 @@ function GL_Option_Text(option) {
 }
 
 function GL_Options_Pick(status, ids) {
-  return ids.map((id) => status.options.find((option) => option.id === id)).filter(Boolean);
+  return ids.map((id) => status.options.find((option) => option.id === id));
 }
 
 function GL_Group_Make(name, className) {
@@ -179,12 +182,9 @@ function GL_Environment_Render(status) {
     groups.get(feature.group).append(feature.kind === "slider" ? GL_Feature_Slider(feature) : GL_Feature_Switch(feature));
   }
   for (const [name, ids] of GL_Environment_Groups) {
-    const options = GL_Options_Pick(status, ids);
-    if (options.length) {
-      const group = GL_Group_Make(name, "GL_Group");
-      group.append(...options.map(GL_Option_Toggle));
-      list.append(group);
-    }
+    const group = GL_Group_Make(name, "GL_Group");
+    group.append(...GL_Options_Pick(status, ids).map(GL_Option_Toggle));
+    list.append(group);
   }
   const environment = GL_Element_Get("GL_Environment");
   environment.classList.toggle("GL_Disabled", !status.featuresOn);
@@ -224,15 +224,6 @@ function GL_Tab_Saved() {
     return page && GL_Element_Get(page) ? page : "GL_Notes_Text";
   } catch {
     return "GL_Notes_Text";
-  }
-}
-
-async function GL_Preset_Save(preset) {
-  try {
-    GL_Status_Render(await GL_Invoke("GL_Preset_Set", { preset }));
-  } catch (error) {
-    GL_Message_Set(String(error), true);
-    await GL_Status_Refresh();
   }
 }
 
@@ -401,15 +392,9 @@ async function GL_Update_Answer(command) {
   for (const button of buttons) {
     button.disabled = true;
   }
-  try {
-    GL_Status_Render(await GL_Invoke(command));
-  } catch (error) {
-    GL_Message_Set(String(error), true);
-    await GL_Status_Refresh();
-  } finally {
-    for (const button of buttons) {
-      button.disabled = false;
-    }
+  await GL_Command_Run(command);
+  for (const button of buttons) {
+    button.disabled = false;
   }
 }
 
@@ -428,8 +413,8 @@ GL_Element_Get("GL_Game_Locate").addEventListener("click", async () => {
 for (const tab of document.querySelectorAll(".GL_Tab")) {
   tab.addEventListener("click", () => GL_Tab_Show(tab.dataset.page));
 }
-GL_Element_Get("GL_Preset_Vanilla").addEventListener("click", () => GL_Preset_Save("vanilla"));
-GL_Element_Get("GL_Preset_Gemini").addEventListener("click", () => GL_Preset_Save("gemini"));
+GL_Element_Get("GL_Preset_Vanilla").addEventListener("click", () => GL_Command_Run("GL_Preset_Set", { preset: "vanilla" }));
+GL_Element_Get("GL_Preset_Gemini").addEventListener("click", () => GL_Command_Run("GL_Preset_Set", { preset: "gemini" }));
 
 GL_Element_Get("GL_Window_Close").addEventListener("click", () => GL_Window.close());
 GL_Element_Get("GL_Window_Minimize").addEventListener("click", () => GL_Window.minimize());

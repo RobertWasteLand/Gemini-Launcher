@@ -319,7 +319,6 @@ function GL_Resources_Copy(name, classes) {
   const target = join(classes, "GL_Java", name);
   for (const entry of readdirSync(source, { withFileTypes: true })) {
     if (entry.isFile() && !entry.name.endsWith(".java")) {
-      mkdirSync(target, { recursive: true });
       copyFileSync(join(source, entry.name), join(target, entry.name));
     }
   }
@@ -362,7 +361,6 @@ function GL_Media_Copy(names) {
   console.log(`${GL_Media}: ${count} files bundled`);
 }
 
-mkdirSync(GL_Bundle, { recursive: true });
 for (const file of GL_Pinned) {
   await GL_Pinned_Fetch(file);
 }

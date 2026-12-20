@@ -3,27 +3,72 @@ package GL_Java.GM_Skeletons;
 import java.lang.invoke.MethodHandles;
 import java.lang.invoke.VarHandle;
 import java.lang.reflect.Method;
+import zombie.ZomboidFileSystem;
 import zombie.characters.IsoZombie;
 import zombie.core.skinnedmodel.visual.HumanVisual;
+import zombie.core.skinnedmodel.visual.ItemVisual;
+import zombie.network.GameClient;
 
 public final class GM_Skeletons {
+    static final String GM_Pack_Mod = "GM_Skeletons";
     static final String GM_Hair = "Bald";
+    static final String GM_Beard = "";
     static final String[][] GM_Hooks = {
-        {"zombie.Lua.LuaManager", "LoadDirBase", "0"},
         {"zombie.characters.IsoZombie", "setSkeleton", "1"},
+        {"zombie.characters.IsoZombie", "DoZombieInventory", "1"},
+        {"zombie.characters.IsoZombie", "onKilled", "3"},
+        {"zombie.characters.IsoZombie", "Hit", "6"},
+        {"zombie.characters.IsoZombie", "updateVocalProperties", "0"},
+        {"zombie.characters.IsoZombie", "RespondToSound", "0"},
+        {"zombie.characters.IsoZombie", "shouldDoFenceLunge", "0"},
+        {"zombie.characters.IsoZombie", "setBecomeCrawler", "1"},
+        {"zombie.characters.IsoZombie", "updateSearchForCorpse", "0"},
+        {"zombie.characters.IsoZombie", "addBloodFromVehicleImpact", "1"},
+        {"zombie.characters.IsoZombie", "handleLandingImpact", "1"},
+        {"zombie.characters.FallDamage", "isMoreThanLightFall", "0"},
+        {"zombie.characters.IsoZombie", "spotted", "2"},
+        {"zombie.characters.AttachedItems.AttachedWeaponDefinitions", "addRandomAttachedWeapon", "1"},
+        {"zombie.characterTextures.BloodClothingType", "addBlood", "5"},
+        {"zombie.CombatManager", "attackCollisionCheck", "4"},
+        {"zombie.CombatManager", "splash", "3"},
+        {"zombie.CombatManager", "applyKnifeDeathEffect", "2"},
+        {"zombie.inventory.types.HandWeapon", "setBloodLevel", "1"},
+        {"zombie.core.skinnedmodel.visual.HumanVisual", "getHairModel", "0"},
+        {"zombie.core.skinnedmodel.visual.HumanVisual", "getBeardModel", "0"},
     };
     private static volatile VarHandle GM_Flag;
+    private static volatile boolean GM_On;
     private static boolean GM_Started;
+    private static boolean GM_In_Swing;
+    private static boolean GM_On_Bones;
+    private static boolean GM_Landing;
 
     private GM_Skeletons() {
     }
 
     public static void GM_Lua_Load() {
-        if (GM_Started) {
-            return;
+        if (!GM_Started) {
+            GM_Started = true;
+            GM_Prepare();
         }
-        GM_Started = true;
-        System.out.println("[GL_Java] GM_Skeletons active");
+        boolean on = GM_Wanted();
+        if (on && !GM_On) {
+            System.out.println("[GL_Java] GM_Skeletons active");
+        }
+        GM_On = on;
+    }
+
+    private static boolean GM_Wanted() {
+        try {
+            return GM_Flag != null && ZomboidFileSystem.instance.getModIDs().contains(GM_Pack_Mod);
+        } catch (RuntimeException | LinkageError e) {
+            GM_Flag = null;
+            GM_Off("the mods of the world cannot be read (" + e + ")");
+            return false;
+        }
+    }
+
+    private static void GM_Prepare() {
         for (String[] hook : GM_Hooks) {
             if (!GM_Has(hook[0], hook[1], Integer.parseInt(hook[2]))) {
                 GM_Off(hook[0] + "." + hook[1] + " is missing");
@@ -39,23 +84,68 @@ public final class GM_Skeletons {
 
     public static boolean GM_Set(Object zombie, boolean skeleton) {
         VarHandle flag = GM_Flag;
-        if (flag == null || !skeleton || !(zombie instanceof IsoZombie z)) {
+        if (!GM_On || flag == null || !skeleton || !(zombie instanceof IsoZombie z)) {
             return false;
         }
         try {
             if (!z.isSkeleton()) {
                 flag.set(z, true);
-                HumanVisual visual = z.getHumanVisual();
-                visual.setHairModel(GM_Hair);
-                visual.setBeardModel("");
+                z.bloodSplatAmount = 0;
+                z.clearAttachedItems();
+                z.getHumanVisual().removeBlood();
+                for (ItemVisual item : z.getItemVisuals()) {
+                    item.removeBlood();
+                }
                 z.resetModel();
             }
             return true;
         } catch (Throwable t) {
             GM_Flag = null;
+            GM_On = false;
             GM_Off("the skeleton switch failed (" + t + ")");
             return false;
         }
+    }
+
+    public static boolean GM_Is(Object body) {
+        return GM_On && (body instanceof IsoZombie z && z.isSkeleton() || body instanceof HumanVisual v && v.isSkeleton());
+    }
+
+    public static boolean GM_Busy(Object zombie, Object seen) {
+        if (!GM_Is(zombie)) {
+            return false;
+        }
+        IsoZombie z = (IsoZombie) zombie;
+        return z.getTarget() != null && z.getTarget() != seen && !(GameClient.client && z.isRemoteZombie());
+    }
+
+    public static boolean GM_Dying(Object zombie) {
+        if (!GM_Is(zombie)) {
+            return false;
+        }
+        ((IsoZombie) zombie).setDoDeathSound(false);
+        return true;
+    }
+
+    public static void GM_Swing(boolean on) {
+        GM_In_Swing = on;
+        GM_On_Bones = false;
+    }
+
+    public static void GM_Hit(Object zombie) {
+        GM_On_Bones = GM_In_Swing && GM_Is(zombie);
+    }
+
+    public static boolean GM_Bones() {
+        return GM_On_Bones;
+    }
+
+    public static void GM_Land(Object zombie, boolean done) {
+        GM_Landing = !done && GM_Is(zombie);
+    }
+
+    public static boolean GM_Lands() {
+        return GM_Landing;
     }
 
     private static boolean GM_Has(String name, String method, int count) {

@@ -220,8 +220,7 @@ public final class GM_Environment {
     }
 
     private static boolean GM_Water_Behind(IsoGridSquare square) {
-        IsoWorld world = IsoWorld.instance;
-        IsoCell cell = world == null ? null : world.currentCell;
+        IsoCell cell = IsoWorld.instance.currentCell;
         if (cell == null) {
             return false;
         }
@@ -237,9 +236,6 @@ public final class GM_Environment {
     }
 
     public static void GM_Water_Check(Object self) {
-        if (!(self instanceof IsoWater)) {
-            return;
-        }
         if (GM_Failed) {
             GM_Water_Restore((IsoWater) self);
             return;

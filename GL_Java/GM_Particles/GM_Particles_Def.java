@@ -144,7 +144,6 @@ final class GM_Particles_Def {
             return;
         }
         if (value instanceof KahluaTable list && this.GM_Color(list, 0)) {
-            this.colorCount = 1;
             return;
         }
         if (value instanceof KahluaTable list && list.len() >= 1 && list.len() <= 3) {
@@ -161,7 +160,6 @@ final class GM_Particles_Def {
             }
         }
         Arrays.fill(this.colors, 1);
-        this.colorCount = 1;
         GM_Particles.GM_Note(this.name, "color should be a colour {r, g, b} or up to three colours, using white");
     }
 

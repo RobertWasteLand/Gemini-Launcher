@@ -68,8 +68,6 @@ final class GM_Shaders {
         float offY;
         float zoom;
         float tileScale;
-        float texLeft;
-        float texBottom;
         int usedX;
         int usedY;
         int usedW;
@@ -213,7 +211,7 @@ final class GM_Shaders {
     }
 
     private static void GM_Restore() {
-        if (GM_Screen != null && GM_Vanilla != null && SceneShaderStore.weatherShader == GM_Screen) {
+        if (GM_Screen != null && SceneShaderStore.weatherShader == GM_Screen) {
             SceneShaderStore.weatherShader = (Shader) GM_Vanilla;
         }
     }
@@ -250,7 +248,7 @@ final class GM_Shaders {
                     GM_Vanilla = current;
                     SceneShaderStore.weatherShader = (Shader) GM_Screen;
                 }
-            } else if (current == GM_Screen && GM_Vanilla != null) {
+            } else if (current == GM_Screen) {
                 SceneShaderStore.weatherShader = (Shader) GM_Vanilla;
             }
             return;
@@ -264,9 +262,6 @@ final class GM_Shaders {
             return true;
         }
         IsoPlayer[] players = IsoPlayer.players;
-        if (players == null) {
-            return false;
-        }
         int local = 0;
         for (int i = 0; i < players.length; i++) {
             if (players[i] != null) {
@@ -388,8 +383,6 @@ final class GM_Shaders {
         frame.offY = IsoCamera.getOffY(p);
         frame.zoom = Core.getInstance().getZoom(p);
         frame.tileScale = Core.tileScale;
-        frame.texLeft = IsoCamera.getOffscreenLeft(p);
-        frame.texBottom = IsoCamera.getOffscreenTop(p) + IsoCamera.getScreenHeight(p);
         frame.usedX = IsoCamera.getOffscreenLeft(p);
         frame.usedY = IsoCamera.getOffscreenTop(p);
         frame.usedW = IsoCamera.getScreenWidth(p);
@@ -410,7 +403,7 @@ final class GM_Shaders {
         frame.fogX = (float) Math.floor((camX - frame.driftX - GM_Fog_Window * 0.5f) * GM_Fog_Snap) / GM_Fog_Snap;
         frame.fogY = (float) Math.floor((camY - frame.driftY - GM_Fog_Window * 0.5f) * GM_Fog_Snap) / GM_Fog_Snap;
         GM_Env_Fill(frame, climate);
-        GM_Motion_Fill(frame, p, player, camX, camY, dt);
+        GM_Motion_Fill(frame, p, camX, camY, dt);
         IsoGridSquare here = player == null ? null : player.getCurrentSquare();
         float under = here != null && !here.isOutside() ? 1.0f : 0.0f;
         float rate = under > GM_Under_Roof[p] ? GM_Roof_In : GM_Roof_Out;
@@ -434,12 +427,11 @@ final class GM_Shaders {
             GM_Mover_Put(frame, frame.playerX, frame.playerY, speed);
         }
         int next = 0;
-        IsoWorld world = IsoWorld.instance;
-        IsoCell cell = world == null ? null : world.currentCell;
+        IsoCell cell = IsoWorld.instance.currentCell;
         if (cell != null) {
             if (GameClient.client) {
                 List<IsoPlayer> others = GameClient.instance.getPlayers();
-                for (int i = 0; others != null && i < others.size() && next < GM_Track_Count; i++) {
+                for (int i = 0; i < others.size() && next < GM_Track_Count; i++) {
                     IsoPlayer other = others.get(i);
                     if (other != null && !other.isLocalPlayer()) {
                         next = GM_Mover_Track(frame, other, next, camX, camY, dt);
@@ -447,7 +439,7 @@ final class GM_Shaders {
                 }
             }
             ArrayList<IsoZombie> zombies = cell.getZombieList();
-            for (int i = 0; zombies != null && i < zombies.size() && next < GM_Track_Count; i++) {
+            for (int i = 0; i < zombies.size() && next < GM_Track_Count; i++) {
                 next = GM_Mover_Track(frame, zombies.get(i), next, camX, camY, dt);
             }
         }
@@ -552,17 +544,15 @@ final class GM_Shaders {
         frame.fogAmount = Math.max(fog, dawnK * 0.15f + night * 0.05f);
     }
 
-    private static void GM_Motion_Fill(GM_Frame frame, int p, IsoPlayer player, float camX, float camY, float dt) {
+    private static void GM_Motion_Fill(GM_Frame frame, int p, float camX, float camY, float dt) {
         GM_Motion motion = GM_Motions[p];
         if (motion == null) {
             motion = new GM_Motion();
             GM_Motions[p] = motion;
         }
-        float px = player != null ? player.getX() : camX;
-        float py = player != null ? player.getY() : camY;
         if (motion.valid && dt > 0.0f) {
-            float vx = (px - motion.lastX) / dt;
-            float vy = (py - motion.lastY) / dt;
+            float vx = (camX - motion.lastX) / dt;
+            float vy = (camY - motion.lastY) / dt;
             float speed = (float) Math.sqrt(vx * vx + vy * vy);
             if (speed > GM_Speed_Cap) {
                 vx = vy = 0.0f;
@@ -574,11 +564,11 @@ final class GM_Shaders {
             motion.vx = 0.0f;
             motion.vy = 0.0f;
         }
-        motion.lastX = px;
-        motion.lastY = py;
+        motion.lastX = camX;
+        motion.lastY = camY;
         motion.valid = true;
-        frame.playerX = px;
-        frame.playerY = py;
+        frame.playerX = camX;
+        frame.playerY = camY;
         frame.playerVX = motion.vx;
         frame.playerVY = motion.vy;
     }
@@ -602,7 +592,7 @@ final class GM_Shaders {
     }
 
     static void GM_Bind(Object self, Object draw) {
-        if (GM_Failed || self != GM_Screen || !(draw instanceof TextureDraw)) {
+        if (self != GM_Screen) {
             return;
         }
         long start = GM_Timing.GM_Cpu_Start();
@@ -612,7 +602,7 @@ final class GM_Shaders {
 
     private static void GM_Bind_Run(TextureDraw texd) {
         int player = SpriteRenderer.instance.getRenderingPlayerIndex();
-        int seq = texd.vars != null && texd.vars.length > GM_Var_Seq ? (int) texd.vars[GM_Var_Seq] : 0;
+        int seq = (int) texd.vars[GM_Var_Seq];
         GM_Frame frame = GM_Frame_Of(seq, player);
         if (frame == null) {
             frame = GM_Frame_Of(seq, 0);
@@ -668,7 +658,7 @@ final class GM_Shaders {
             GL20.glUniform4f(locs.view, frame.offX, frame.offY, frame.zoom, frame.tileScale);
         }
         if (locs.tex >= 0) {
-            GL20.glUniform4f(locs.tex, frame.texLeft, frame.texBottom, 1.0f / Math.max(1, GM_Pass.GM_Width()), 1.0f / Math.max(1, GM_Pass.GM_Height()));
+            GL20.glUniform4f(locs.tex, frame.usedX, frame.usedY + frame.usedH, 1.0f / Math.max(1, GM_Pass.GM_Width()), 1.0f / Math.max(1, GM_Pass.GM_Height()));
         }
         if (locs.ref >= 0) {
             GL20.glUniform4f(locs.ref, frame.depthRef, frame.sumRef, GM_Delta, 0.0f);

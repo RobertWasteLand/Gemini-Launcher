@@ -41,8 +41,9 @@ final class GL_Intro_Art {
     final long flash;
     private final Texture[] all;
 
-    private GL_Intro_Art(File dir) {
-        folder = dir.getAbsolutePath();
+    GL_Intro_Art() {
+        File dir = new File("").getAbsoluteFile();
+        folder = dir.getPath();
         int crisp = GL_Art_Crisp();
         warning = GL_Art_Picture(dir, "GM_Legal_Warning", crisp);
         logos = GL_Art_Picture(dir, "GM_Company_Logos", crisp);
@@ -78,10 +79,6 @@ final class GL_Intro_Art {
         Core core = Core.getInstance();
         float fit = Math.min(core.getScreenWidth() / GL_Intro_Draw.GL_Stage_W, core.getScreenHeight() / GL_Intro_Draw.GL_Stage_H);
         return fit >= 2.0f ? GL_Art_Pixel : GL_Art_Smooth;
-    }
-
-    static GL_Intro_Art GL_Art_Load() {
-        return new GL_Intro_Art(new File("").getAbsoluteFile());
     }
 
     boolean GL_Art_Ready() {

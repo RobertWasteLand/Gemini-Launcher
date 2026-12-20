@@ -346,9 +346,6 @@ final class GM_Races_Rig {
     }
 
     int GM_Index(String name) {
-        if (name == null) {
-            return -1;
-        }
         for (int i = 0; i < n; i++) {
             if (name.equals(names[i])) {
                 return i;
@@ -358,7 +355,7 @@ final class GM_Races_Rig {
     }
 
     private boolean GM_Turns(int b) {
-        return b >= 0 && limb[b] != 0 && turned[limb[b] - 1] && !level[b];
+        return limb[b] != 0 && turned[limb[b] - 1] && !level[b];
     }
 
     float GM_Pose(float[] model, float[] q, float[] drawn) {

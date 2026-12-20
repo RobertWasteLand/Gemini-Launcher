@@ -27,9 +27,8 @@ final class GM_Stickers {
     }
 
     static void GM_Draw(ArrayList<IsoGridSquare> grid) {
-        IsoWorld world = IsoWorld.instance;
-        IsoCell cell = world == null ? null : world.currentCell;
-        if (cell == null || FBORenderCell.instance == null || IsoCamera.frameState == null) {
+        IsoCell cell = IsoWorld.instance.currentCell;
+        if (cell == null) {
             return;
         }
         int player = IsoCamera.frameState.playerIndex;

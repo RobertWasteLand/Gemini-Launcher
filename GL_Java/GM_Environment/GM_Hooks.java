@@ -332,7 +332,7 @@ final class GM_Hooks {
     private static boolean GM_Advice(Method advice) {
         for (Annotation a : advice.getAnnotations()) {
             String name = a.annotationType().getSimpleName();
-            if (name.equals("OnEnter") || name.equals("OnExit") || name.equals("OnMethodEnter") || name.equals("OnMethodExit")) {
+            if (name.equals("OnEnter") || name.equals("OnExit")) {
                 return true;
             }
         }

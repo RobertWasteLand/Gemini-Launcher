@@ -11,9 +11,6 @@ public class HumanVisual {
         return 0;
     }
 
-    public void setHairModel(String model) {
-    }
-
-    public void setBeardModel(String model) {
+    public void removeBlood() {
     }
 }

@@ -8,7 +8,7 @@ use crate::GL_Fixes::GL_Fixes_Jar;
 pub const GL_App_Identifier: &str = "com.robertwasteland.geminilauncher";
 pub const GL_Settings_File: &str = "settings.json";
 
-#[derive(Debug, Clone, Default, Serialize, Deserialize)]
+#[derive(Clone, Default, Serialize, Deserialize)]
 #[serde(default)]
 pub struct GL_Settings {
     pub game_dir: Option<PathBuf>,

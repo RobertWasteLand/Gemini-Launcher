@@ -92,7 +92,7 @@ final class GM_Timing {
             float a = avg;
             float p = peak;
             long seen = last;
-            if (a < 0.0f || seen == 0L || System.nanoTime() - seen > GM_Window * 2) {
+            if (a < 0.0f || System.nanoTime() - seen > GM_Window * 2) {
                 return "-";
             }
             return GM_Ms(a) + " (max " + GM_Ms(p) + ")";

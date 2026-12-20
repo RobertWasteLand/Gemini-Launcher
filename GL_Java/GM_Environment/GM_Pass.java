@@ -38,7 +38,6 @@ final class GM_Pass extends TextureDraw.GenericDrawer {
     private static float GM_Fog_Pending;
     private static volatile boolean GM_Fog_Fresh = true;
     private static int GM_Vao;
-    private static int GM_Vbo;
     private static int GM_W;
     private static int GM_H;
     private static final int[] GM_Viewport = new int[4];
@@ -80,36 +79,31 @@ final class GM_Pass extends TextureDraw.GenericDrawer {
             return false;
         }
         GM_Locations();
-        if (GM_Vao == 0) {
-            int prevVao = GL11.glGetInteger(GL30.GL_VERTEX_ARRAY_BINDING);
-            GM_Vao = GL30.glGenVertexArrays();
-            GM_Vbo = GL15.glGenBuffers();
-            GL30.glBindVertexArray(GM_Vao);
-            GL15.glBindBuffer(GL15.GL_ARRAY_BUFFER, GM_Vbo);
-            GL15.glBufferData(GL15.GL_ARRAY_BUFFER, new float[] {-1.0f, -1.0f, 3.0f, -1.0f, -1.0f, 3.0f}, GL15.GL_STATIC_DRAW);
-            GL20.glEnableVertexAttribArray(0);
-            GL20.glVertexAttribPointer(0, 2, GL11.GL_FLOAT, false, 0, 0L);
-            GL30.glBindVertexArray(prevVao);
-            GL15.glBindBuffer(GL15.GL_ARRAY_BUFFER, 0);
-            SpriteRenderer.ringBuffer.restoreVbos = true;
-        }
-        if (GM_Fog_Tex[0] == 0) {
-            int prevFbo = TextureFBO.getCurrentID();
-            int prevTexture = GL11.glGetInteger(GL11.GL_TEXTURE_BINDING_2D);
-            try {
-                GM_Memory_Clear();
-                for (int i = 0; i < 2; i++) {
-                    GM_Fog_Tex[i] = GM_Texture_Make(GM_Fog_Size, GM_Fog_Size, false);
-                    GM_Fog_Fbo[i] = GM_Fbo_Make(GM_Fog_Tex[i], false);
-                }
-                GM_Memory_Check("fog");
-            } finally {
-                GL30.glBindFramebuffer(GL30.GL_FRAMEBUFFER, prevFbo);
-                GL11.glBindTexture(GL11.GL_TEXTURE_2D, prevTexture);
-                Texture.lastTextureID = -1;
-                SpriteRenderer.ringBuffer.restoreBoundTextures = true;
+        int prevVao = GL11.glGetInteger(GL30.GL_VERTEX_ARRAY_BINDING);
+        GM_Vao = GL30.glGenVertexArrays();
+        int vbo = GL15.glGenBuffers();
+        GL30.glBindVertexArray(GM_Vao);
+        GL15.glBindBuffer(GL15.GL_ARRAY_BUFFER, vbo);
+        GL15.glBufferData(GL15.GL_ARRAY_BUFFER, new float[] {-1.0f, -1.0f, 3.0f, -1.0f, -1.0f, 3.0f}, GL15.GL_STATIC_DRAW);
+        GL20.glEnableVertexAttribArray(0);
+        GL20.glVertexAttribPointer(0, 2, GL11.GL_FLOAT, false, 0, 0L);
+        GL30.glBindVertexArray(prevVao);
+        GL15.glBindBuffer(GL15.GL_ARRAY_BUFFER, 0);
+        SpriteRenderer.ringBuffer.restoreVbos = true;
+        int prevFbo = TextureFBO.getCurrentID();
+        int prevTexture = GL11.glGetInteger(GL11.GL_TEXTURE_BINDING_2D);
+        try {
+            GM_Memory_Clear();
+            for (int i = 0; i < 2; i++) {
+                GM_Fog_Tex[i] = GM_Texture_Make(GM_Fog_Size, GM_Fog_Size, false);
+                GM_Fog_Fbo[i] = GM_Fbo_Make(GM_Fog_Tex[i], false);
             }
-            GM_Fog_Fresh = true;
+            GM_Memory_Check("fog");
+        } finally {
+            GL30.glBindFramebuffer(GL30.GL_FRAMEBUFFER, prevFbo);
+            GL11.glBindTexture(GL11.GL_TEXTURE_2D, prevTexture);
+            Texture.lastTextureID = -1;
+            SpriteRenderer.ringBuffer.restoreBoundTextures = true;
         }
         return true;
     }

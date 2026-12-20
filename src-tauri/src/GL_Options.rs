@@ -3,7 +3,6 @@ use serde::Serialize;
 use crate::GL_Config::GL_Settings;
 use crate::GL_Memory;
 
-#[derive(Clone, Copy, PartialEq)]
 pub enum GL_Option_Kind {
     Toggle,
     Choice,
@@ -41,7 +40,7 @@ pub const GL_Option_Patches: &str = "GL_Patches";
 pub const GL_Option_Fixes: &str = "GL_Fixes";
 pub const GL_Option_Pzo: &str = "GL_Pzo";
 pub const GL_Option_Patcher: &str = "GL_Patcher";
-pub const GL_Value_Auto: &str = "auto";
+const GL_Value_Auto: &str = "auto";
 pub const GL_Value_On: &str = "true";
 pub const GL_Value_Off: &str = "false";
 
@@ -176,6 +175,5 @@ pub fn GL_Launch_Build(settings: &GL_Settings, total: u64) -> GL_Launch_Plan {
 }
 
 pub fn GL_Launch_Agents(pzo: Option<String>, fixes: Option<String>, buddy: Option<String>) -> Vec<String> {
-    let fixes = fixes.filter(|_| pzo.is_none());
     pzo.into_iter().chain(fixes).chain(buddy).collect()
 }

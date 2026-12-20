@@ -65,7 +65,7 @@ final class GM_Field {
     private static int GM_Job_X0;
     private static int GM_Job_Y0;
     private static int GM_Ticks;
-    private static int GM_Built_Tick = Integer.MIN_VALUE;
+    private static int GM_Built_Tick;
     private static float GM_Center_X;
     private static float GM_Center_Y;
     private static boolean GM_Built;
@@ -109,7 +109,7 @@ final class GM_Field {
             return;
         }
         IsoWorld world = IsoWorld.instance;
-        if (world == null || world.currentCell == null) {
+        if (world.currentCell == null) {
             return;
         }
         if (GM_Row < 0) {
@@ -275,12 +275,12 @@ final class GM_Field {
                 boolean touchesLand = false;
                 for (int dj = -1; dj <= 0; dj++) {
                     int tj = j + dj;
-                    if (tj < 0 || tj >= s) {
+                    if (tj < 0) {
                         continue;
                     }
                     for (int di = -1; di <= 0; di++) {
                         int ti = i + di;
-                        if (ti < 0 || ti >= s) {
+                        if (ti < 0) {
                             continue;
                         }
                         float v = d[tj * s + ti];
@@ -292,7 +292,7 @@ final class GM_Field {
                     }
                 }
                 float v = sum / n - 0.5f;
-                c[j * s + i] = touchesLand ? 0.0f : Math.max(0.15f, v);
+                c[j * s + i] = touchesLand ? 0.0f : v;
             }
         }
         float[] t = GM_Scratch;
@@ -412,7 +412,7 @@ final class GM_Field {
             for (int i = 0; i < s; i++) {
                 int k = j * s + i;
                 float dist = Math.min(c[k], GM_Range - 0.03f) / GM_Range;
-                float fetch = Math.min(f[k], GM_Range) / GM_Range;
+                float fetch = f[k] / GM_Range;
                 pixels.put((byte) Math.round(dist * 255.0f));
                 pixels.put((byte) Math.round(fetch * 255.0f));
                 float near = 0.0f;
@@ -420,15 +420,15 @@ final class GM_Field {
                 int cornerN = 0;
                 for (int dj = -1; dj <= 0; dj++) {
                     int tj = j + dj;
-                    if (tj < 0 || tj >= s) {
+                    if (tj < 0) {
                         continue;
                     }
                     for (int di = -1; di <= 0; di++) {
                         int ti = i + di;
-                        if (ti < 0 || ti >= s) {
+                        if (ti < 0) {
                             continue;
                         }
-                        near += Math.max(0.0f, 1.0f - Math.min(land[tj * s + ti], GM_Near_Range) / GM_Near_Range);
+                        near += 1.0f - Math.min(land[tj * s + ti], GM_Near_Range) / GM_Near_Range;
                         if (colour[tj * s + ti] < 0 || (colour[tj * s + ti] & GM_Indoor) == 0) {
                             outdoor++;
                         }
@@ -443,12 +443,12 @@ final class GM_Field {
                 float weightSum = 0.0f;
                 for (int dj = -1; dj <= 0; dj++) {
                     int tj = j + dj;
-                    if (tj < 0 || tj >= s) {
+                    if (tj < 0) {
                         continue;
                     }
                     for (int di = -1; di <= 0; di++) {
                         int ti = i + di;
-                        if (ti < 0 || ti >= s) {
+                        if (ti < 0) {
                             continue;
                         }
                         int tile = tj * s + ti;
@@ -478,7 +478,7 @@ final class GM_Field {
         float v = GM_Dist[n] + step;
         if (v < GM_Dist[k]) {
             GM_Dist[k] = v;
-            GM_Source[k] = GM_Source[n] >= 0 ? GM_Source[n] : n;
+            GM_Source[k] = GM_Source[n];
         }
     }
 

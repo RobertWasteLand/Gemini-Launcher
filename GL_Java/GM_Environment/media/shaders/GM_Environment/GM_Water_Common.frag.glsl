@@ -233,15 +233,14 @@ void GM_Water_Main(float hq)
 	vec2 rc = GM_Sphere_Map(n, posEye);
 	vec3 sky = GM_Sky_At(rc);
 
-	float dd = max(dist, 0.0);
-	float z1 = smoothstep(0.3, 2.8, dd + swell * 0.6 - 0.3);
-	float z2 = smoothstep(2.8, 7.5, dd + swell * 1.2 - 0.6);
+	float z1 = smoothstep(0.3, 2.8, dist + swell * 0.6 - 0.3);
+	float z2 = smoothstep(2.8, 7.5, dist + swell * 1.2 - 0.6);
 	z1 = mix(z1, GM_Edge(z1, 0.5, 0.08), GM_Toon * 0.7);
 	z2 = mix(z2, GM_Edge(z2, 0.5, 0.08), GM_Toon * 0.7);
 	vec3 base = mix(GM_Shallow, GM_Mid, z1);
 	base = mix(base, GM_Deep, z2);
 	float murk = max(flowing, (1.0 - smoothstep(1.5, 4.5, fetch)) * 0.6);
-	float clear = (1.0 - smoothstep(0.0, 2.3, dd)) * (1.0 - murk * 0.7);
+	float clear = (1.0 - smoothstep(0.0, 2.3, dist)) * (1.0 - murk * 0.7);
 	base = mix(base, GM_Murk, murk * 0.7);
 	if (clear > 0.001)
 	{
@@ -281,7 +280,7 @@ void GM_Water_Main(float hq)
 		float sparkle = step(0.93, hs) * tw * tw * star * max(band1, band2) * (1.0 - flowing * 0.6);
 		col += GM_Sun_Light * sparkle * 1.1;
 	}
-	float openw = smoothstep(2.0, 4.0, dd) * smoothstep(1.5, 5.0, fetch);
+	float openw = smoothstep(2.0, 4.0, dist) * smoothstep(1.5, 5.0, fetch);
 	if (hq > 0.5 && ws > 0.5)
 	{
 		vec2 wd = vec2(0.5525, -0.8335);
@@ -300,19 +299,19 @@ void GM_Water_Main(float hq)
 	float phase0 = WTime * 1.5 + jit * 3.0;
 	if (known)
 	{
-		float sw = sin(dd * 0.9 + WTime * 0.9 + jit * 2.0);
-		col *= 1.0 + sw * 0.05 * sea * smoothstep(2.0, 6.0, dd) * fk;
+		float sw = sin(dist * 0.9 + WTime * 0.9 + jit * 2.0);
+		col *= 1.0 + sw * 0.05 * sea * smoothstep(2.0, 6.0, dist) * fk;
 		float wob = GM_Noise(p * 1.1 + vec2(0.0, WTime * 0.03) + 5.0) - 0.5;
-		float w = fract(((dd + wob * 0.28) * 1.85 + phase0) * 0.159155);
+		float w = fract(((dist + wob * 0.28) * 1.85 + phase0) * 0.159155);
 		float prof = w < 0.86 ? pow(1.0 - w / 0.86, 3.0) : smoothstep(0.86, 1.0, w);
-		float amp = sea * sets * (1.0 - smoothstep(1.2, 9.0, dd)) * fk;
+		float amp = sea * sets * (1.0 - smoothstep(1.2, 9.0, dist)) * fk;
 		col *= 1.0 - smoothstep(0.55, 0.86, w) * (1.0 - smoothstep(0.86, 0.95, w)) * amp * 0.22;
 		col = mix(col, GM_Light, prof * amp * 0.55);
-		float brk = (1.0 - smoothstep(0.9, 2.6, dd));
-		float wash = (1.0 - smoothstep(0.1, 1.7, dd));
+		float brk = (1.0 - smoothstep(0.9, 2.6, dist));
+		float wash = (1.0 - smoothstep(0.1, 1.7, dist));
 		float seg = 0.55 + 0.9 * GM_Noise(p * 0.45 + vec2(WTime * 0.04, 7.0));
 		float cl = 1.0 - smoothstep(0.0, 0.05 + 0.03 * (1.0 - GM_Toon), abs(w - 0.875 + (seg - 1.0) * 0.03));
-		col = mix(col, GM_Bright, cl * amp * 0.55 * (1.0 - smoothstep(1.6, 3.6, dd)) * clamp(seg, 0.3, 1.0));
+		col = mix(col, GM_Bright, cl * amp * 0.55 * (1.0 - smoothstep(1.6, 3.6, dist)) * clamp(seg, 0.3, 1.0));
 		float since = fract(w - 0.875 + 1.0);
 		float lace = hq > 0.5 ? (1.0 - smoothstep(0.0, 0.45, since)) * wash * 0.42 : 0.0;
 		float fz = amp * (brk * smoothstep(0.62, 0.97, prof) * 1.25 * seg + lace + wash * 0.08);

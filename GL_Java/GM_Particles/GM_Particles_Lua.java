@@ -3,9 +3,6 @@ package GL_Java.GM_Particles;
 import se.krka.kahlua.integration.annotations.LuaMethod;
 
 public final class GM_Particles_Lua {
-    public GM_Particles_Lua() {
-    }
-
     @LuaMethod(name = "GM_Effect_Define", global = true)
     public Object GM_Effect_Define(Object... args) {
         try {

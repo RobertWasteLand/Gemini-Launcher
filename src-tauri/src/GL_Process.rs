@@ -28,9 +28,6 @@ pub fn GL_Game_Running() -> bool {
 }
 
 pub fn GL_Game_Args(jvm: &[String], game: &[String]) -> Vec<String> {
-    if jvm.is_empty() && game.is_empty() {
-        return Vec::new();
-    }
     let mut args = jvm.to_vec();
     args.push("--".to_owned());
     args.extend(game.iter().cloned());

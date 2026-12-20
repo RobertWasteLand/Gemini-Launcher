@@ -50,13 +50,11 @@ public final class GL_Menu {
             Core core = Core.getInstance();
             int w = core.getScreenWidth();
             int h = core.getScreenHeight();
-            int f = Math.max(1, Math.round(h / GL_Menu_Height));
+            int f = GL_Frame_Scale(h);
             int left = GL_Frame_Left * f;
-            int right = GL_Frame_Right * f;
             int top = GL_Frame_Top * f;
-            int bottom = GL_Frame_Bottom * f;
-            float iw = w - left - right;
-            float ih = h - top - bottom;
+            float iw = w - left - GL_Frame_Right * f;
+            float ih = h - top - GL_Frame_Bottom * f;
             float sw = GL_Painting.getWidth() - GL_Frame_Left - GL_Frame_Right;
             float sh = GL_Painting.getHeight() - GL_Frame_Top - GL_Frame_Bottom;
             float k = Math.max(iw / sw, ih / sh);
@@ -64,18 +62,7 @@ public final class GL_Menu {
             float vh = ih / k;
             GL_Intro_Draw.GL_Blend_Normal();
             GL_Part(GL_Painting, GL_Frame_Left + (sw - vw) / 2.0f, GL_Frame_Top + (sh - vh) / 2.0f, vw, vh, left, top, iw, ih);
-            int fw = GL_Frame.getWidth();
-            int fh = GL_Frame.getHeight();
-            float cx = GL_Frame_Left + 0.5f;
-            float cy = GL_Frame_Top + 0.5f;
-            GL_Part(GL_Frame, 0, 0, GL_Frame_Left, GL_Frame_Top, 0, 0, left, top);
-            GL_Part(GL_Frame, fw - GL_Frame_Right, 0, GL_Frame_Right, GL_Frame_Top, w - right, 0, right, top);
-            GL_Part(GL_Frame, 0, fh - GL_Frame_Bottom, GL_Frame_Left, GL_Frame_Bottom, 0, h - bottom, left, bottom);
-            GL_Part(GL_Frame, fw - GL_Frame_Right, fh - GL_Frame_Bottom, GL_Frame_Right, GL_Frame_Bottom, w - right, h - bottom, right, bottom);
-            GL_Part(GL_Frame, cx, 0, 0, GL_Frame_Top, left, 0, iw, top);
-            GL_Part(GL_Frame, cx, fh - GL_Frame_Bottom, 0, GL_Frame_Bottom, left, h - bottom, iw, bottom);
-            GL_Part(GL_Frame, 0, cy, GL_Frame_Left, 0, 0, top, left, ih);
-            GL_Part(GL_Frame, fw - GL_Frame_Right, cy, GL_Frame_Right, 0, w - right, top, right, ih);
+            GL_Frame_Draw(GL_Frame, w, h);
             return true;
         } catch (IllegalStateException e) {
             GL_Background_Off = true;
@@ -86,6 +73,32 @@ public final class GL_Menu {
             GL_Off("background failed (" + t + ")");
             return false;
         }
+    }
+
+    static void GL_Frame_Draw(Texture frame, int w, int h) {
+        int f = GL_Frame_Scale(h);
+        int left = GL_Frame_Left * f;
+        int right = GL_Frame_Right * f;
+        int top = GL_Frame_Top * f;
+        int bottom = GL_Frame_Bottom * f;
+        float iw = w - left - right;
+        float ih = h - top - bottom;
+        int fw = frame.getWidth();
+        int fh = frame.getHeight();
+        float cx = GL_Frame_Left + 0.5f;
+        float cy = GL_Frame_Top + 0.5f;
+        GL_Part(frame, 0, 0, GL_Frame_Left, GL_Frame_Top, 0, 0, left, top);
+        GL_Part(frame, fw - GL_Frame_Right, 0, GL_Frame_Right, GL_Frame_Top, w - right, 0, right, top);
+        GL_Part(frame, 0, fh - GL_Frame_Bottom, GL_Frame_Left, GL_Frame_Bottom, 0, h - bottom, left, bottom);
+        GL_Part(frame, fw - GL_Frame_Right, fh - GL_Frame_Bottom, GL_Frame_Right, GL_Frame_Bottom, w - right, h - bottom, right, bottom);
+        GL_Part(frame, cx, 0, 0, GL_Frame_Top, left, 0, iw, top);
+        GL_Part(frame, cx, fh - GL_Frame_Bottom, 0, GL_Frame_Bottom, left, h - bottom, iw, bottom);
+        GL_Part(frame, 0, cy, GL_Frame_Left, 0, 0, top, left, ih);
+        GL_Part(frame, fw - GL_Frame_Right, cy, GL_Frame_Right, 0, w - right, top, right, ih);
+    }
+
+    private static int GL_Frame_Scale(int h) {
+        return Math.max(1, Math.round(h / GL_Menu_Height));
     }
 
     public static void GL_Lua_Run() {
@@ -99,6 +112,7 @@ public final class GL_Menu {
             for (String name : GL_Menu_Pixel_Art) {
                 Texture.getSharedTexture(GL_Intro_Art.GL_Art_Pictures + name + ".png", GL_Intro_Art.GL_Art_Pixel);
             }
+            GL_Loading.GL_Ask();
             Object result = LuaManager.RunLua(path);
             if (Boolean.TRUE.equals(result)) {
                 System.out.println("[GL_Java] GL_Core menu on");
@@ -188,7 +202,7 @@ public final class GL_Menu {
         GL_Off(why);
     }
 
-    private static Texture GL_Picture(String name, int flags) {
+    static Texture GL_Picture(String name, int flags) {
         String path = GL_Intro_Art.GL_Art_Pictures + name + ".png";
         File file = new File(path).getAbsoluteFile();
         if (!file.isFile()) {
@@ -201,7 +215,7 @@ public final class GL_Menu {
         return texture;
     }
 
-    private static void GL_Part(Texture texture, float sx, float sy, float sw, float sh, float x, float y, float w, float h) {
+    static void GL_Part(Texture texture, float sx, float sy, float sw, float sh, float x, float y, float w, float h) {
         float us = texture.getXStart();
         float uw = (texture.getXEnd() - us) / texture.getWidth();
         float vs = texture.getYStart();

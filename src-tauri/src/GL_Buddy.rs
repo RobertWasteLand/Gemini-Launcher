@@ -31,14 +31,12 @@ const GL_Buddy_Jar: &str = "ZombieBuddy.jar";
 const GL_Buddy_Leftovers: &[&str] = &["ZombieBuddy.jar.new", "ZombieBuddy.jar.bak"];
 const GL_Buddy_Configs: &[&str] = &["ProjectZomboid64.json", "ProjectZomboid64.site.json"];
 const GL_Buddy_Marks: &[&str] = &["zbnative", "zombiebuddy"];
-const GL_Buddy_Limit: usize = 2000;
 const GL_Temp_Suffix: &str = ".GL_Temp";
 
 pub const GL_Reason_Configured: &str = "ZombieBuddy is already set up in ProjectZomboid64.json";
 pub const GL_Reason_Foreign: &str = "another copy of ZombieBuddy is in your game folder";
 pub const GL_Reason_Damaged: &str = "the launcher's addon files are missing or damaged, so reinstall the launcher";
-pub const GL_Reason_Blocked: &str = "Windows blocked the launcher from adding files to your game folder";
-pub const GL_Reason_Long: &str = "too many addons are on";
+const GL_Reason_Blocked: &str = "Windows blocked the launcher from adding files to your game folder";
 
 fn GL_Hash_Text(hasher: Sha256) -> String {
     hasher.finalize().iter().map(|b| format!("{b:02x}")).collect()
@@ -124,7 +122,7 @@ fn GL_Remove_Missing(path: &Path) -> io::Result<()> {
     }
 }
 
-pub fn GL_Buddy_Arg(addons: &[&GL_Addon], config: Option<&Path>) -> Result<String, String> {
+pub fn GL_Buddy_Arg(addons: &[&GL_Addon], config: Option<&Path>) -> String {
     let mut parts = vec!["policy=deny-new".to_owned()];
     if let Some(dir) = config.and_then(|p| p.to_str()).filter(|s| s.is_ascii() && !s.contains(',')) {
         parts.push(format!("config_dir={dir}"));
@@ -134,11 +132,7 @@ pub fn GL_Buddy_Arg(addons: &[&GL_Addon], config: Option<&Path>) -> Result<Strin
         .map(|a| format!("{}:{}", GL_Addon_Jar(a).display(), GL_Addon_Package(a)))
         .collect();
     parts.push(format!("patches_jar={}", jars.join(";")));
-    let arg = format!("-agentlib:zbNative={}", parts.join(","));
-    if arg.len() > GL_Buddy_Limit {
-        return Err(GL_Reason_Long.to_owned());
-    }
-    Ok(arg)
+    format!("-agentlib:zbNative={}", parts.join(","))
 }
 
 pub fn GL_Buddy_Prepare(
@@ -157,7 +151,7 @@ pub fn GL_Buddy_Prepare(
     if !owned && leftovers[0].exists() {
         return Err(GL_Reason_Foreign.to_owned());
     }
-    let arg = GL_Buddy_Arg(addons, config)?;
+    let arg = GL_Buddy_Arg(addons, config);
 
     let mut record = installed.clone();
     let mut places: Vec<(PathBuf, PathBuf)> = Vec::new();
@@ -191,15 +185,10 @@ pub fn GL_Buddy_Prepare(
         for folder in GL_Media_Folders(bundle, addon) {
             let entries = fs::read_dir(bundle.join(&folder)).map_err(|_| GL_Reason_Damaged.to_owned())?;
             for entry in entries {
-                let source = entry.map_err(|_| GL_Reason_Damaged.to_owned())?.path();
-                if !source.is_file() {
-                    continue;
-                }
-                let Some(name) = source.file_name() else {
-                    continue;
-                };
+                let entry = entry.map_err(|_| GL_Reason_Damaged.to_owned())?;
+                let source = entry.path();
                 let hash = GL_Hash_File(&source).map_err(|_| GL_Reason_Damaged.to_owned())?;
-                let target = game.join(&folder).join(name);
+                let target = game.join(&folder).join(entry.file_name());
                 if GL_Hash_File(&target).ok().as_deref() != Some(hash.as_str()) {
                     places.push((source, target.clone()));
                 }

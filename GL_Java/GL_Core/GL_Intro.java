@@ -15,7 +15,6 @@ public final class GL_Intro {
     static final float GL_Warning_Least = 4.0f;
     static final long GL_Warning_Wait = 3_000_000_000L;
     static final float GL_Frame_Most = 0.1f;
-    static final int GL_Catch_Up = 4;
     static final int GL_Wipe_Bands = 8;
     static final int GL_Close_Hold = 2;
     static final long GL_Wipe_Delay = 350_000_000L;
@@ -47,7 +46,7 @@ public final class GL_Intro {
     private static long GL_Last;
     private static float GL_Tick_Left;
     private static int GL_Close_Tick;
-    private static int GL_Close_Under = -1;
+    private static int GL_Close_Under;
     private static float GL_Close_Time;
     private static boolean GL_Skip_Armed;
     private static long GL_Jingle;
@@ -171,13 +170,12 @@ public final class GL_Intro {
             }
             GL_Intro_Draw.GL_Cover_Bands(GL_Wipe_Bands - covered, GL_Wipe_Bands);
         } catch (Throwable t) {
-            GL_Cover = GL_Cover_None;
             GL_Fail("menu wipe", t);
         }
     }
 
     private static boolean GL_Warning_Waiting() {
-        return GL_Warning_Shown != 0L && !GL_Failed && !GL_Menu_Up && GL_Phase < 0 && GameWindow.states != null && GameWindow.states.current == null;
+        return GL_Warning_Shown != 0L && !GL_Failed && !GL_Menu_Up && GL_Phase < 0 && GameWindow.states.current == null;
     }
 
     public static boolean GL_Music_Hold() {
@@ -189,7 +187,7 @@ public final class GL_Intro {
             return;
         }
         GL_Loaded = true;
-        GL_Art = GL_Intro_Art.GL_Art_Load();
+        GL_Art = new GL_Intro_Art();
         System.out.println("[GL_Java] GL_Core intro: files from " + GL_Art.folder + (GL_Art.GL_Art_Sound_On() ? "" : ", sound off"));
     }
 
@@ -205,21 +203,17 @@ public final class GL_Intro {
     private static void GL_Phase_Start(int phase) {
         GL_Phase = phase;
         GL_Phase_Time = 0.0f;
-        GL_Tick_Left = 0.0f;
         if (phase == GL_Phase_Warning) {
             GL_Hold = Math.max(0.0f, GL_Warning_Least - (System.nanoTime() - GL_Warning_Shown) / 1.0e9f);
         } else if (phase == GL_Phase_Gemini) {
-            GL_Gemini_Time = 0.0f;
             GL_Jingle = GL_Intro_Art.GL_Art_Play(GL_Art.jingle, Core.getInstance().getOptionMusicVolume());
         } else if (phase == GL_Phase_Knight) {
             GL_Jingle_Stop();
             GL_Knight = new GL_Intro_Knight(GL_Art);
         } else if (phase == GL_Phase_Close) {
             GL_Jingle_Stop();
-            GL_Close_Tick = 0;
             GL_Intro_Art.GL_Art_Effect(GL_Art.flash);
         } else if (phase == GL_Phase_Done) {
-            GL_Jingle_Stop();
             GL_Cover = GL_Cover_Black;
             GL_Done_At = System.nanoTime();
             GL_Knight = null;
@@ -247,14 +241,14 @@ public final class GL_Intro {
             }
         } else if (GL_Phase == GL_Phase_Knight) {
             if (GL_Knight.GL_Knight_Update(dt)) {
-                GL_Close(GL_Phase_Knight);
+                GL_Close();
             }
         } else if (GL_Phase == GL_Phase_Close) {
             if (GL_Close_Under == GL_Phase_Knight) {
                 GL_Knight.GL_Knight_Update(dt);
             }
             GL_Tick_Left += dt;
-            for (int n = 0; GL_Tick_Left >= GL_Tick() && n < GL_Catch_Up; n++) {
+            while (GL_Tick_Left >= GL_Tick()) {
                 GL_Tick_Left -= GL_Tick();
                 GL_Close_Tick++;
                 if (GL_Close_Tick >= GL_Wipe_Bands + GL_Close_Hold) {
@@ -262,12 +256,11 @@ public final class GL_Intro {
                     return;
                 }
             }
-            GL_Tick_Left = Math.min(GL_Tick_Left, GL_Tick());
         }
     }
 
-    private static void GL_Close(int under) {
-        GL_Close_Under = under;
+    private static void GL_Close() {
+        GL_Close_Under = GL_Phase;
         GL_Close_Time = GL_Phase_Time;
         GL_Phase_Start(GL_Phase_Close);
     }
@@ -345,13 +338,10 @@ public final class GL_Intro {
             return;
         }
         GL_Skip_Armed = false;
-        GL_Close(GL_Phase);
+        GL_Close();
     }
 
     private static void GL_Off(String why) {
-        if (GL_Failed) {
-            return;
-        }
         GL_Failed = true;
         GL_Cover = GL_Cover_None;
         try {
