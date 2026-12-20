@@ -13,5 +13,5 @@ if (!shown) {
 }
 
 writeFileSync(GL_Config, `${JSON.stringify(config, null, 2)}\n`);
-appendFileSync(process.env.GITHUB_OUTPUT, `GL_Title=Gemini ${shown[1]}\nGL_Tag=v${config.version}\n`);
+appendFileSync(process.env.GITHUB_OUTPUT, `GL_Title=Gemini ${shown[1]}\n`);
 console.log(`Gemini ${shown[1]}, build ${config.version}`);

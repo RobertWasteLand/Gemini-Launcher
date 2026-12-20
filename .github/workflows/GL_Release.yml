@@ -16,6 +16,9 @@ on:
 permissions:
   contents: write
 
+env:
+  GL_Tag: Gemini
+
 concurrency:
   group: GL_Release
   cancel-in-progress: false
@@ -73,7 +76,7 @@ jobs:
           TAURI_SIGNING_PRIVATE_KEY: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY }}
           TAURI_SIGNING_PRIVATE_KEY_PASSWORD: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY_PASSWORD }}
         with:
-          tagName: v__VERSION__
+          tagName: ${{ env.GL_Tag }}
           releaseName: ${{ steps.GL_Release_Version.outputs.GL_Title }}
           releaseDraft: false
           prerelease: false
@@ -86,6 +89,7 @@ jobs:
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           GL_Release_Id: ${{ steps.GL_Release_Upload.outputs.releaseId }}
+          GL_Title: ${{ steps.GL_Release_Version.outputs.GL_Title }}
         run: node .github/GL_Release_Page.mjs
 
   GL_Linux:
@@ -133,14 +137,12 @@ jobs:
 
       - name: GL_Release_Linux
         env:
-          GL_Tag: ${{ steps.GL_Release_Version.outputs.GL_Tag }}
           GL_Update_From: ${{ inputs.GL_Update_From }}
         run: node .github/GL_Release_Linux.mjs
 
       - name: GL_Release_Upload
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-          GL_Tag: ${{ steps.GL_Release_Version.outputs.GL_Tag }}
         run: |
           gh release upload "$GL_Tag" Gemini_Linux.AppImage --clobber
           gh release upload "$GL_Tag" latest_linux.json --clobber
@@ -149,4 +151,5 @@ jobs:
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           GL_Release_Id: ${{ needs.GL_Windows.outputs.GL_Release_Id }}
+          GL_Title: ${{ steps.GL_Release_Version.outputs.GL_Title }}
         run: node .github/GL_Release_Page.mjs
