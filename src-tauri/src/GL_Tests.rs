@@ -9,7 +9,7 @@ use zip::ZipWriter;
 
 use crate::GL_Addons::{GL_Addon, GL_Addon_Enabled, GL_Addon_Find, GL_Addon_Jar, GL_Addons, GL_Addons_Active, GL_Addons_Sorted, GL_Media_Folder};
 use crate::GL_Buddy::{
-    GL_Buddy_Arg, GL_Buddy_Clean, GL_Buddy_Files, GL_Buddy_Prepare, GL_Hash_Bytes, GL_Hash_File, GL_Key, GL_Media_Folders, GL_Reason_Configured,
+    GL_Buddy_Arg, GL_Buddy_Clean, GL_Buddy_Files, GL_Buddy_Load, GL_Buddy_Prepare, GL_Hash_Bytes, GL_Hash_File, GL_Key, GL_Media_Folders, GL_Reason_Configured,
     GL_Reason_Damaged, GL_Reason_Foreign,
 };
 use crate::GL_Config::{GL_App_Identifier, GL_Settings};
@@ -22,10 +22,11 @@ use crate::GL_Features::{
     GL_Cfg_File, GL_Cfg_Text, GL_Cfg_Write, GL_Feature_Find, GL_Feature_Kind, GL_Feature_Valid, GL_Feature_Value, GL_Features, GL_Features_Parse, GL_Features_Text, GL_Preset_Apply,
     GL_Preset_Gemini, GL_Preset_Vanilla, GL_Preset_Vanilla_Get,
 };
+use crate::GL_Linux::{GL_Linux_Env, GL_Linux_Game, GL_Linux_Signed};
 use crate::GL_Memory::{GL_Memory_Auto, GL_Memory_Choices, GL_Memory_Limit, GL_Memory_Match, GL_Memory_Parse, GL_Memory_Resolve};
 use crate::GL_Options::{
     GL_Arg_Debug, GL_Arg_Fewer, GL_Launch_Agents, GL_Launch_Build, GL_Option_Debug, GL_Option_Fewer, GL_Option_Find, GL_Option_Fixes, GL_Option_Memory,
-    GL_Option_On, GL_Option_Patcher, GL_Option_Patches, GL_Option_Priority, GL_Option_Pzo, GL_Option_ReShade, GL_Value_Off, GL_Value_On,
+    GL_Option_Offered, GL_Option_On, GL_Option_Patcher, GL_Option_Patches, GL_Option_Priority, GL_Option_Pzo, GL_Option_ReShade, GL_Value_Off, GL_Value_On,
 };
 use crate::GL_Patcher::{GL_Patcher_Apply, GL_Patcher_On, GL_Patcher_Plan, GL_Patcher_Read};
 use crate::GL_Process::{GL_Game_Args, GL_Link_Valid};
@@ -37,7 +38,7 @@ use crate::GL_ReShade::{
     GL_ReShade_Dll, GL_ReShade_Dll_Sha, GL_ReShade_Folder, GL_ReShade_Ini, GL_ReShade_Main, GL_ReShade_Player, GL_ReShade_Prepare, GL_ReShade_Remove,
     GL_Reason_ReShade_Foreign,
 };
-use crate::GL_Steam::{GL_Steam_Installdir, GL_Steam_Libraries};
+use crate::GL_Steam::{GL_Game_Check, GL_Game_Exe, GL_Game_Find, GL_Game_Pick, GL_Game_Proton, GL_Steam_Installdir, GL_Steam_Libraries};
 use crate::GL_Update::{GL_Text_From_Both, GL_Text_From_Fixes, GL_Text_From_Gemini, GL_Update_From_Text};
 use crate::GL_Vdf::{GL_Vdf_Parse, GL_Vdf_Value};
 
@@ -100,6 +101,99 @@ fn GL_Test_Libraries() {
             PathBuf::from("C:\\Program Files (x86)\\Steam"),
         ]
     );
+}
+
+fn GL_Test_Library(steam: &Path, exe: &str) -> PathBuf {
+    let game = steam.join("steamapps/common/ProjectZomboid/projectzomboid");
+    fs::create_dir_all(&game).unwrap();
+    fs::write(game.join(exe), "").unwrap();
+    fs::write(game.join("../projectzomboid.sh"), "").unwrap();
+    game
+}
+
+#[test]
+fn GL_Test_Game_Folder() {
+    let steam = GL_Test_Dir("Steam");
+    assert_eq!(GL_Game_Find(&steam), None);
+    let game = GL_Test_Library(&steam, GL_Game_Exe);
+    let install = steam.join("steamapps").join("common").join("ProjectZomboid");
+    assert!(GL_Game_Check(&game));
+    assert!(!GL_Game_Check(&install));
+    assert_eq!(GL_Game_Pick(&install), Some(install.join("projectzomboid")));
+    assert_eq!(GL_Game_Pick(&game), Some(game.clone()));
+    assert_eq!(GL_Game_Find(&steam), Some(install.join("projectzomboid")));
+    assert!(!GL_Game_Proton(&steam));
+    fs::remove_dir_all(&game).unwrap();
+    fs::write(install.join("ProjectZomboid64.exe"), "").unwrap();
+    assert_eq!(GL_Game_Proton(&steam), !cfg!(windows));
+    assert_eq!(GL_Game_Find(&steam).is_some(), cfg!(windows));
+    let _ = fs::remove_dir_all(&steam);
+}
+
+#[test]
+fn GL_Test_Linux_Env() {
+    let vars = [
+        ("APPDIR", "/tmp/.mount_Gemini"),
+        ("APPIMAGE", "/games/Gemini_Linux.AppImage"),
+        ("GTK_THEME", "Adwaita:dark"),
+        ("GTK_PATH", "/tmp/.mount_Gemini/usr/lib/gtk-3.0"),
+        ("LD_LIBRARY_PATH", "/tmp/.mount_Gemini/usr/lib/:/tmp/.mount_Gemini/lib64/:"),
+        ("XDG_DATA_DIRS", "/tmp/.mount_Gemini/usr/share:/usr/share:/usr/local/share"),
+        ("PATH", "/usr/bin:/tmp/.mount_Gemini_Other/bin:/tmp/.mount_Gemini/usr/bin"),
+        ("LD_PRELOAD", "/steam/ubuntu12_64/gameoverlayrenderer.so"),
+        ("LANG", "en_US.UTF-8"),
+        ("WEBKIT_DISABLE_COMPOSITING_MODE", "1"),
+    ];
+    let given = || vars.iter().map(|(name, value)| (name.into(), value.into()));
+    let found = GL_Linux_Env(given(), "/tmp/.mount_Gemini");
+    let wanted: Vec<(std::ffi::OsString, Option<std::ffi::OsString>)> = vec![
+        ("APPDIR".into(), None),
+        ("APPIMAGE".into(), None),
+        ("GTK_THEME".into(), None),
+        ("GTK_PATH".into(), None),
+        ("LD_LIBRARY_PATH".into(), None),
+        ("XDG_DATA_DIRS".into(), Some("/usr/share:/usr/local/share".into())),
+        ("PATH".into(), Some("/usr/bin:/tmp/.mount_Gemini_Other/bin".into())),
+        ("WEBKIT_DISABLE_COMPOSITING_MODE".into(), None),
+    ];
+    assert_eq!(found, wanted);
+    assert!(GL_Linux_Env(given(), "").is_empty());
+}
+
+#[test]
+fn GL_Test_Linux_Signed() {
+    let on = "[2026-12-20 10:00:00] [Logging On, 4, 0] [U:1:0] start\n[2026-12-20 10:00:01] [Logged On, 3, 0] [U:1:5] 'OK'\n";
+    assert!(GL_Linux_Signed(on));
+    assert!(GL_Linux_Signed(""));
+    assert!(GL_Linux_Signed("[2026-12-20 10:00:00] other text\n"));
+    assert!(!GL_Linux_Signed(&format!("{on}[2026-12-20 11:00:00] [Logged Off, 0, 0] [U:1:5] bye\n")));
+    assert!(!GL_Linux_Signed(&format!("{on}[2026-12-20 12:00:00] [Logging On, 4, 0] [U:1:0] start\n")));
+}
+
+#[test]
+fn GL_Test_Linux_Game() {
+    assert!(GL_Linux_Game(Path::new("/steam/steamapps/common/ProjectZomboid/projectzomboid/ProjectZomboid64")));
+    assert!(!GL_Linux_Game(Path::new("/steam/steamapps/common/Project Zomboid Dedicated Server/ProjectZomboid64")));
+    assert!(!GL_Linux_Game(Path::new("/usr/bin/steam")));
+}
+
+#[test]
+fn GL_Test_Options_Offered() {
+    for id in [GL_Option_Priority, GL_Option_ReShade, GL_Option_Pzo] {
+        assert!(GL_Option_Offered(id, true));
+        assert!(!GL_Option_Offered(id, false));
+        assert_eq!(GL_Option_Find(id).is_some(), cfg!(windows));
+        let settings = GL_Settings {
+            options: BTreeMap::from([(id.to_owned(), GL_Value_On.to_owned())]),
+            ..GL_Settings::default()
+        };
+        assert_eq!(GL_Option_On(&settings, id), cfg!(windows));
+        assert_eq!(GL_Pzo_On(&settings), cfg!(windows) && id == GL_Option_Pzo);
+    }
+    for id in [GL_Option_Memory, GL_Option_Debug, GL_Option_Fewer, GL_Option_Patches, GL_Option_Fixes, GL_Option_Patcher] {
+        assert!(GL_Option_Offered(id, false));
+        assert!(GL_Option_Find(id).is_some());
+    }
 }
 
 #[test]
@@ -178,7 +272,7 @@ fn GL_Test_Launch_Plan() {
     assert_eq!(plan.jvm, vec!["-Xmx6g"]);
     assert_eq!(plan.game, vec![GL_Arg_Debug]);
     assert_eq!(plan.memory, 6);
-    assert!(plan.priority);
+    assert_eq!(plan.priority, cfg!(windows));
     assert_eq!(GL_Game_Args(&plan.jvm, &plan.game), vec!["-Xmx6g", "--", "-debug"]);
 }
 
@@ -231,11 +325,33 @@ fn GL_Test_Bundle() -> PathBuf {
     Path::new(env!("CARGO_MANIFEST_DIR")).join("GL_Bundle")
 }
 
+fn GL_Test_Buddy_Jar() -> &'static str {
+    GL_Buddy_Files.iter().find(|file| file.name == "ZombieBuddy.jar").unwrap().sha256
+}
+
 fn GL_Test_Core() -> &'static GL_Addon {
     GL_Addon_Find("GL_Core").unwrap()
 }
 fn GL_Test_Environment() -> &'static GL_Addon {
     GL_Addon_Find("GM_Environment").unwrap()
+}
+
+#[test]
+fn GL_Test_Updater_Files() {
+    let endpoint = |text: &str| -> String {
+        let conf: Value = serde_json::from_str(text).unwrap();
+        conf["plugins"]["updater"]["endpoints"][0].as_str().unwrap().rsplit('/').next().unwrap().to_owned()
+    };
+    assert_eq!(endpoint(include_str!("../tauri.conf.json")), "latest.json");
+    let linux = endpoint(include_str!("../tauri.linux.conf.json"));
+    assert_eq!(linux, "latest_linux.json");
+    for text in [
+        include_str!("../../.github/GL_Release_Linux.mjs"),
+        include_str!("../../.github/GL_Release_Page.mjs"),
+        include_str!("../../.github/workflows/GL_Release.yml"),
+    ] {
+        assert!(text.contains(&linux));
+    }
 }
 
 #[test]
@@ -264,9 +380,13 @@ fn GL_Test_Bundle_Files() {
         assert_eq!(GL_Hash_File(&bundle.join(file.name)).unwrap(), file.sha256, "{}", file.name);
     }
     let reshade = bundle.join(GL_ReShade_Folder);
-    assert_eq!(GL_Hash_File(&reshade.join(GL_ReShade_Dll)).unwrap(), GL_ReShade_Dll_Sha);
-    assert!(reshade.join(GL_ReShade_Main).is_file());
-    assert!(reshade.join("ReShade_LICENSE.txt").is_file());
+    assert_eq!(reshade.exists(), cfg!(windows));
+    if cfg!(windows) {
+        assert_eq!(GL_Hash_File(&reshade.join(GL_ReShade_Dll)).unwrap(), GL_ReShade_Dll_Sha);
+        assert!(reshade.join(GL_ReShade_Main).is_file());
+        assert!(reshade.join("ReShade_LICENSE.txt").is_file());
+    }
+    assert_eq!(bundle.join("zbNative.dll").exists(), cfg!(windows));
     for addon in GL_Addons {
         assert!(bundle.join(GL_Addon_Jar(addon)).is_file(), "{}", addon.id);
     }
@@ -338,8 +458,9 @@ fn GL_Test_Buddy_Arg() {
     let arg = GL_Buddy_Arg(&[core], Some(Path::new("/cfg/GL_ZombieBuddy")));
     assert_eq!(
         arg,
-        format!("-agentlib:zbNative=policy=deny-new,config_dir=/cfg/GL_ZombieBuddy,patches_jar=GL_Java{sep}GL_Core.jar:GL_Java.GL_Core")
+        format!("{GL_Buddy_Load}=policy=deny-new,config_dir=/cfg/GL_ZombieBuddy,patches_jar=GL_Java{sep}GL_Core.jar:GL_Java.GL_Core")
     );
+    assert_eq!(GL_Buddy_Load, if cfg!(windows) { "-agentlib:zbNative" } else { "-javaagent:ZombieBuddy.jar" });
     let arg = GL_Buddy_Arg(&[core], Some(Path::new("/a,b/GL_ZombieBuddy")));
     assert!(!arg.contains("config_dir"));
     let arg = GL_Buddy_Arg(&[core], Some(Path::new("/Jos\u{e9}/GL_ZombieBuddy")));
@@ -355,7 +476,7 @@ fn GL_Test_Buddy_Install() {
     let mut installed = BTreeMap::new();
 
     let arg = GL_Buddy_Prepare(&bundle, &game, &[core], None, &mut installed, |_| Ok(())).unwrap();
-    assert!(arg.starts_with("-agentlib:zbNative=policy=deny-new,patches_jar="));
+    assert!(arg.starts_with(&format!("{GL_Buddy_Load}=policy=deny-new,patches_jar=")));
     for file in GL_Buddy_Files {
         assert_eq!(GL_Hash_File(&game.join(file.name)).unwrap(), file.sha256);
     }
@@ -375,7 +496,7 @@ fn GL_Test_Buddy_Install() {
 
     fs::write(game.join("ZombieBuddy.jar"), b"older").unwrap();
     GL_Buddy_Prepare(&bundle, &game, &[core], None, &mut installed, |_| Ok(())).unwrap();
-    assert_eq!(GL_Hash_File(&game.join("ZombieBuddy.jar")).unwrap(), GL_Buddy_Files[1].sha256);
+    assert_eq!(GL_Hash_File(&game.join("ZombieBuddy.jar")).unwrap(), GL_Test_Buddy_Jar());
 
     GL_Buddy_Clean(&mut installed);
     assert!(installed.is_empty());
@@ -417,7 +538,7 @@ fn GL_Test_Buddy_Foreign() {
         Err(GL_Reason_Configured.to_owned())
     );
     GL_Buddy_Clean(&mut installed);
-    assert!(game.join("zbNative.dll").exists());
+    assert_eq!(game.join("zbNative.dll").exists(), cfg!(windows));
     assert!(game.join("ZombieBuddy.jar").exists());
     assert!(!game.join("GL_Java").exists());
     let _ = fs::remove_dir_all(&game);
@@ -456,7 +577,7 @@ fn GL_Test_Buddy_Leftovers() {
     fs::write(game.join("ZombieBuddy.jar"), b"newer").unwrap();
     fs::write(game.join("ZombieBuddy.jar.new"), b"newest").unwrap();
     GL_Buddy_Prepare(&bundle, &game, &[core], None, &mut installed, |_| Ok(())).unwrap();
-    assert_eq!(GL_Hash_File(&game.join("ZombieBuddy.jar")).unwrap(), GL_Buddy_Files[1].sha256);
+    assert_eq!(GL_Hash_File(&game.join("ZombieBuddy.jar")).unwrap(), GL_Test_Buddy_Jar());
     assert!(!game.join("ZombieBuddy.jar.new").exists());
     assert!(!game.join("ZombieBuddy.jar.bak").exists());
 
@@ -589,6 +710,7 @@ fn GL_Test_Cfg_Write() {
     let _ = fs::remove_dir_all(&game);
 }
 
+const GL_Test_Fixes_Load: &str = if cfg!(windows) { "-agentpath:.mdc-patches/mdc-agent-loader.dll=" } else { "-javaagent:" };
 const GL_Test_Fixes_His: &str = "-agentpath:.mdc-patches/mdc-agent-loader.dll=.mdc-patches/MinidoracatClientPatches.jar=modules=core";
 
 fn GL_Test_Fixes_Module(id: &str, name: &str) -> Value {
@@ -658,11 +780,11 @@ fn GL_Test_Fixes_Variant() {
     assert_eq!(GL_Fixes_Variant_Pick(16), GL_Fixes_Variant::Lowmem);
     assert_eq!(
         GL_Fixes_Arg(GL_Fixes_Variant::Lowmem),
-        "-agentpath:.mdc-patches/mdc-agent-loader.dll=.mdc-patches/MinidoracatClientPatches.jar=modules=core,client-fixes-lowmem"
+        format!("{GL_Test_Fixes_Load}.mdc-patches/MinidoracatClientPatches.jar=modules=core,client-fixes-lowmem")
     );
     assert_eq!(
         GL_Fixes_Arg(GL_Fixes_Variant::Standard),
-        "-agentpath:.mdc-patches/mdc-agent-loader.dll=.mdc-patches/MinidoracatClientPatches.jar=modules=core,client-fixes-standard"
+        format!("{GL_Test_Fixes_Load}.mdc-patches/MinidoracatClientPatches.jar=modules=core,client-fixes-standard")
     );
 }
 
@@ -704,8 +826,11 @@ fn GL_Test_Fixes_State() {
     assert_eq!(state["packageVersion"], "t1");
     assert_eq!(state["agent"]["path"], ".mdc-patches/MinidoracatClientPatches.jar");
     assert_eq!(state["agent"]["sha256"], GL_Hash_Bytes(b"jar"));
-    assert_eq!(state["loader"]["path"], ".mdc-patches/mdc-agent-loader.dll");
-    assert_eq!(state["loader"]["sha256"], GL_Hash_Bytes(b"dll"));
+    assert_eq!(state.get("loader").is_some(), cfg!(windows));
+    if cfg!(windows) {
+        assert_eq!(state["loader"]["path"], ".mdc-patches/mdc-agent-loader.dll");
+        assert_eq!(state["loader"]["sha256"], GL_Hash_Bytes(b"dll"));
+    }
     let ids: Vec<&str> = state["modules"].as_array().unwrap().iter().map(|m| m["id"].as_str().unwrap()).collect();
     assert_eq!(ids, vec!["core", "client-fixes-lowmem"]);
     assert_eq!(state["modules"][1]["name"], "Low memory");
@@ -739,12 +864,13 @@ fn GL_Test_Fixes_Place() {
     })
     .unwrap();
     assert_eq!(saved, installed);
-    assert_eq!(installed.len(), 3);
+    let count = if cfg!(windows) { 3 } else { 2 };
+    assert_eq!(installed.len(), count);
     assert_eq!(fs::read(folder.join("MinidoracatClientPatches.jar")).unwrap(), b"jar");
-    assert_eq!(fs::read(folder.join("mdc-agent-loader.dll")).unwrap(), b"dll");
+    assert_eq!(fs::read(folder.join("mdc-agent-loader.dll")).is_ok_and(|bytes| bytes == b"dll"), cfg!(windows));
     assert_eq!(fs::read_to_string(folder.join("state.json")).unwrap(), lowmem);
     assert_eq!(installed.get(&GL_Key(&folder.join("state.json"))), Some(&GL_Hash_Bytes(lowmem.as_bytes())));
-    assert_eq!(fs::read_dir(&folder).unwrap().count(), 3);
+    assert_eq!(fs::read_dir(&folder).unwrap().count(), count);
 
     let before = installed.clone();
     GL_Fixes_Place(&game, &package, &lowmem, &mut installed, |_| Ok(())).unwrap();
@@ -781,7 +907,7 @@ fn GL_Test_Fixes_Place() {
     GL_Buddy_Clean(&mut installed);
     assert!(installed.is_empty());
     assert_eq!(fs::read(folder.join("MinidoracatClientPatches.jar")).unwrap(), b"jar");
-    assert_eq!(fs::read(folder.join("mdc-agent-loader.dll")).unwrap(), b"dll");
+    assert_eq!(folder.join("mdc-agent-loader.dll").exists(), cfg!(windows));
     assert_eq!(fs::read_to_string(folder.join("state.json")).unwrap(), "{\"his\":true}");
     let _ = fs::remove_dir_all(&game);
 }
@@ -816,6 +942,7 @@ fn GL_Test_Update_From() {
     assert_eq!(GL_Update_From_Text(Some("Update from: Somebody")), GL_Text_From_Gemini);
     let workflow = include_str!("../../.github/workflows/GL_Release.yml");
     assert!(workflow.contains("Update from: ${{ inputs.GL_Update_From }}"));
+    assert!(include_str!("../../.github/GL_Release_Linux.mjs").contains("Update from: ${GL_Update_From}"));
     for (choice, text) in [("Gemini", GL_Text_From_Gemini), ("Minidoracat Patcher", GL_Text_From_Fixes), ("Both", GL_Text_From_Both)] {
         assert!(workflow.lines().any(|line| line.trim() == format!("- {choice}")));
         assert_eq!(GL_Update_From_Text(Some(&format!("Update from: {choice}"))), text);
@@ -924,6 +1051,7 @@ fn GL_Test_Link_Valid() {
     }
 }
 
+#[cfg(windows)]
 #[test]
 fn GL_Test_ReShade_Option() {
     let option = GL_Option_Find(GL_Option_ReShade).expect("reshade option");
@@ -938,6 +1066,7 @@ fn GL_Test_ReShade_Option() {
     assert!(!GL_Option_On(&settings, GL_Option_ReShade));
 }
 
+#[cfg(windows)]
 #[test]
 fn GL_Test_ReShade_Preset() {
     let preset = include_str!("../../GL_ReShade/Gemini_Main.ini");
@@ -1051,6 +1180,7 @@ fn GL_Test_Pzo_Zip(files: &[(&str, &str)]) -> Vec<u8> {
     writer.finish().unwrap().into_inner()
 }
 
+#[cfg(windows)]
 #[test]
 fn GL_Test_Pzo_Option() {
     let option = GL_Option_Find(GL_Option_Pzo).expect("pzo option");
@@ -1113,7 +1243,7 @@ fn GL_Test_Pzo_Agents() {
     plan.jvm.extend(GL_Launch_Agents(Some(GL_Pzo_Arg.to_owned()), None, Some(buddy)));
     let args = GL_Game_Args(&plan.jvm, &plan.game);
     let agent = args.iter().position(|arg| arg == GL_Pzo_Arg).unwrap();
-    let zombie_buddy = args.iter().position(|arg| arg.starts_with("-agentlib:zbNative=")).unwrap();
+    let zombie_buddy = args.iter().position(|arg| arg.starts_with(GL_Buddy_Load)).unwrap();
     assert!(agent < zombie_buddy);
 }
 
@@ -1218,9 +1348,10 @@ fn GL_Test_Pzo_Place() {
     fs::create_dir_all(game.join("pzopt")).unwrap();
     fs::write(game.join("pzopt/overrides"), "blocks the folder").unwrap();
     assert!(GL_Pzo_Place(&game, &zip, &mut installed, |_| Ok(())).is_err());
-    assert!(list.exists());
+    assert_eq!(list.exists(), cfg!(windows));
     fs::remove_file(game.join("pzopt/overrides")).unwrap();
     GL_Pzo_Remove(&game, &mut installed);
+    let _ = fs::remove_dir(game.join("pzopt"));
     assert!(installed.is_empty());
     assert!(!list.exists());
     assert!(!game.join("pzopt").exists());

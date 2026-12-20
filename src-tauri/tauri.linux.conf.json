@@ -1,0 +1,13 @@
+{
+  "$schema": "https://schema.tauri.app/config/2",
+  "bundle": {
+    "targets": ["appimage"]
+  },
+  "plugins": {
+    "updater": {
+      "endpoints": [
+        "https://github.com/RobertWasteLand/Gemini-Launcher/releases/latest/download/latest_linux.json"
+      ]
+    }
+  }
+}

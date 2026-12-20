@@ -24,6 +24,7 @@ const GL_Placed_Options = [...GL_Addon_Options, ...GL_Environment_Options, ...GL
 let GL_Options_Key = "";
 let GL_Environment_Key = "";
 let GL_Patches_Key = "";
+let GL_Game_Note = "";
 let GL_Launching = false;
 
 function GL_Element_Get(id) {
@@ -100,7 +101,7 @@ function GL_Option_Text(option) {
 }
 
 function GL_Options_Pick(status, ids) {
-  return ids.map((id) => status.options.find((option) => option.id === id));
+  return ids.map((id) => status.options.find((option) => option.id === id)).filter(Boolean);
 }
 
 function GL_Group_Make(name, className) {
@@ -182,9 +183,12 @@ function GL_Environment_Render(status) {
     groups.get(feature.group).append(feature.kind === "slider" ? GL_Feature_Slider(feature) : GL_Feature_Switch(feature));
   }
   for (const [name, ids] of GL_Environment_Groups) {
-    const group = GL_Group_Make(name, "GL_Group");
-    group.append(...GL_Options_Pick(status, ids).map(GL_Option_Toggle));
-    list.append(group);
+    const options = GL_Options_Pick(status, ids);
+    if (options.length) {
+      const group = GL_Group_Make(name, "GL_Group");
+      group.append(...options.map(GL_Option_Toggle));
+      list.append(group);
+    }
   }
   const environment = GL_Element_Get("GL_Environment");
   environment.classList.toggle("GL_Disabled", !status.featuresOn);
@@ -274,6 +278,11 @@ function GL_Status_Render(status) {
       ? "Project Zomboid wasn't found in your Steam libraries."
       : "Steam wasn't found.";
   path.title = path.textContent;
+  const note = status.gameNote || "";
+  if (note !== GL_Game_Note) {
+    GL_Game_Note = note;
+    GL_Message_Set(note, true);
+  }
   const locate = GL_Element_Get("GL_Game_Locate");
   locate.textContent = status.gameDir ? "Change" : "Locate game";
   locate.disabled = busy || status.gameRunning;
@@ -404,7 +413,7 @@ GL_Element_Get("GL_Update_Later_Button").addEventListener("click", () => GL_Upda
 GL_Element_Get("GL_Game_Locate").addEventListener("click", async () => {
   try {
     GL_Status_Render(await GL_Invoke("GL_Game_Locate"));
-    GL_Message_Set("");
+    GL_Message_Set(GL_Game_Note, true);
   } catch (error) {
     GL_Message_Set(String(error), true);
   }

@@ -187,15 +187,30 @@ button > span {
 }
 
 .GL_Select_Box {
+  position: relative;
   align-self: stretch;
   background: var(--GL_Night);
 }
 
+.GL_Select_Box::after {
+  content: "";
+  position: absolute;
+  left: 306px;
+  top: 13px;
+  width: 8px;
+  height: 5px;
+  background: var(--GL_Ink);
+  clip-path: polygon(0 0, 2px 0, 2px 1px, 3px 1px, 3px 2px, 5px 2px, 5px 1px, 6px 1px, 6px 0, 8px 0, 8px 2px, 7px 2px, 7px 3px, 6px 3px, 6px 4px, 5px 4px, 5px 5px, 3px 5px, 3px 4px, 2px 4px, 2px 3px, 1px 3px, 1px 2px, 0 2px);
+  pointer-events: none;
+}
+
 .GL_Select {
+  appearance: none;
   width: 100%;
   height: 30px;
-  padding: 0 6px;
+  padding: 1px 10px 0;
   border: 2px solid var(--GL_Edge_Light);
+  border-radius: 0;
   background: transparent;
   color: var(--GL_Ink);
 }

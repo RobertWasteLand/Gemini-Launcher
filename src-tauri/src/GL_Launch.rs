@@ -214,19 +214,21 @@ fn GL_Patcher_Prepare(app: &AppHandle, s: &GL_Settings) -> Result<(), String> {
 }
 
 fn GL_Steam_Wait(app: &AppHandle) -> Result<(), String> {
-    if GL_Process::GL_Steam_Ready() {
+    if GL_Process::GL_Steam_Ready(None) {
         return Ok(());
     }
     let steam = GL_Steam::GL_Steam_Find()
         .ok_or("Steam wasn't found. Install or open Steam, then press Play again.")?;
+    let mut started = None;
     if GL_Process::GL_Steam_Running() {
         GL_Launch_Report(app, "Waiting for Steam to sign in...");
     } else {
         GL_Launch_Report(app, "Starting Steam...");
+        started = Some(SystemTime::now());
         GL_Steam::GL_Steam_Start(&steam).map_err(|e| format!("Couldn't start Steam: {e}"))?;
     }
     let deadline = Instant::now() + GL_Steam_Timeout;
-    while !GL_Process::GL_Steam_Ready() {
+    while !GL_Process::GL_Steam_Ready(started) {
         if Instant::now() > deadline {
             return Err("Steam didn't finish starting. Open Steam, sign in, then press Play again.".into());
         }

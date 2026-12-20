@@ -44,6 +44,8 @@ const GL_Value_Auto: &str = "auto";
 pub const GL_Value_On: &str = "true";
 pub const GL_Value_Off: &str = "false";
 
+const GL_Options_Windows: [&str; 3] = [GL_Option_Priority, GL_Option_ReShade, GL_Option_Pzo];
+
 pub const GL_Options: &[GL_Option] = &[
     GL_Option {
         id: GL_Option_Memory,
@@ -110,8 +112,16 @@ pub const GL_Options: &[GL_Option] = &[
     },
 ];
 
+pub fn GL_Option_Offered(id: &str, windows: bool) -> bool {
+    windows || !GL_Options_Windows.contains(&id)
+}
+
+pub fn GL_Options_Here() -> impl Iterator<Item = &'static GL_Option> {
+    GL_Options.iter().filter(|o| GL_Option_Offered(o.id, cfg!(windows)))
+}
+
 pub fn GL_Option_Find(id: &str) -> Option<&'static GL_Option> {
-    GL_Options.iter().find(|o| o.id == id)
+    GL_Options_Here().find(|o| o.id == id)
 }
 
 pub fn GL_Option_Choices(option: &GL_Option, total: u64) -> Vec<GL_Choice> {

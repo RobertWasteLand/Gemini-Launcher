@@ -2,8 +2,9 @@ use std::sync::atomic::Ordering;
 use std::time::Duration;
 
 use tauri::{AppHandle, Emitter, Manager};
-use tauri_plugin_updater::{Update, UpdaterExt};
+use tauri_plugin_updater::{Error, Update, UpdaterExt};
 
+use crate::GL_Process::GL_Process_Reset;
 use crate::GL_State;
 
 const GL_Update_Event: &str = "GL_Update_Status";
@@ -93,6 +94,7 @@ pub async fn GL_Update_Run(app: AppHandle) {
             GL_Update_Text(&app, None);
         }
         Ok(None) => GL_Update_Text(&app, None),
+        Err(Error::ReleaseNotFound) if !cfg!(windows) => GL_Update_Text(&app, None),
         Err(_) => GL_Update_Report(&app, "Couldn't check for updates"),
     }
 }
@@ -122,7 +124,10 @@ async fn GL_Update_Install(app: AppHandle, update: Update) {
         .await;
 
     match result {
-        Ok(()) => app.restart(),
+        Ok(()) => {
+            GL_Process_Reset();
+            app.restart()
+        }
         Err(_) => {
             app.state::<GL_State>().updating.store(false, Ordering::SeqCst);
             GL_Update_Report(&app, "Update failed. It's offered next time.");

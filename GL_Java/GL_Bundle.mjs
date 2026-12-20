@@ -15,6 +15,7 @@ const GL_Stubs = "GL_Stubs";
 const GL_Release = "17";
 const GL_License = "ZombieBuddy_LICENSE.txt";
 const GL_Date = "2026-01-01T00:00:00Z";
+const GL_Windows = process.platform === "win32";
 
 const GL_Pinned = [
   {
@@ -22,6 +23,9 @@ const GL_Pinned = [
     url: "https://github.com/zed-0xff/ZombieBuddy/releases/download/v2.3.4/ZombieBuddy.jar",
     sha256: "eb79b9876332010733a8e0d7ce4fe0377846059a9e28859029e2a0fb449f6cf2",
   },
+];
+
+const GL_Pinned_Windows = [
   {
     name: "zbNative.dll",
     url: "https://github.com/zed-0xff/ZombieBuddy/releases/download/v2.3.3/zbNative.dll",
@@ -214,7 +218,7 @@ function GL_Hash_Get(bytes) {
 
 function GL_Tool_Path(name) {
   const home = process.env.JAVA_HOME;
-  const exe = process.platform === "win32" ? `${name}.exe` : name;
+  const exe = GL_Windows ? `${name}.exe` : name;
   if (home && existsSync(join(home, "bin", exe))) {
     return join(home, "bin", exe);
   }
@@ -325,7 +329,7 @@ function GL_Resources_Copy(name, classes) {
 }
 
 function GL_Addon_Build(name, stubs) {
-  const classpath = [join(GL_Bundle, "ZombieBuddy.jar"), stubs].join(process.platform === "win32" ? ";" : ":");
+  const classpath = [join(GL_Bundle, "ZombieBuddy.jar"), stubs].join(GL_Windows ? ";" : ":");
   const classes = GL_Java_Compile(name, classpath);
   GL_Resources_Copy(name, classes);
   const jar = join(GL_Addons, `${name}.jar`);
@@ -361,10 +365,12 @@ function GL_Media_Copy(names) {
   console.log(`${GL_Media}: ${count} files bundled`);
 }
 
-for (const file of GL_Pinned) {
+for (const file of GL_Windows ? [...GL_Pinned, ...GL_Pinned_Windows] : GL_Pinned) {
   await GL_Pinned_Fetch(file);
 }
-await GL_ReShade_Fetch();
+if (GL_Windows) {
+  await GL_ReShade_Fetch();
+}
 copyFileSync(join(GL_Source, GL_License), join(GL_Bundle, GL_License));
 rmSync(GL_Addons, { recursive: true, force: true });
 mkdirSync(GL_Addons, { recursive: true });

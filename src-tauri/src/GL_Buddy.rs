@@ -15,6 +15,7 @@ pub struct GL_Pinned {
 }
 
 pub const GL_Buddy_Files: &[GL_Pinned] = &[
+    #[cfg(windows)]
     GL_Pinned {
         name: "zbNative.dll",
         sha256: "c2ae9335e717ee24b2f4a40d1a3bf77f1519762a72a0459e766a2bbafc077f6c",
@@ -28,6 +29,7 @@ pub const GL_Buddy_Files: &[GL_Pinned] = &[
 pub const GL_Bundle_Folder: &str = "GL_Bundle";
 pub const GL_Buddy_Config: &str = "GL_ZombieBuddy";
 const GL_Buddy_Jar: &str = "ZombieBuddy.jar";
+pub const GL_Buddy_Load: &str = if cfg!(windows) { "-agentlib:zbNative" } else { "-javaagent:ZombieBuddy.jar" };
 const GL_Buddy_Leftovers: &[&str] = &["ZombieBuddy.jar.new", "ZombieBuddy.jar.bak"];
 const GL_Buddy_Configs: &[&str] = &["ProjectZomboid64.json", "ProjectZomboid64.site.json"];
 const GL_Buddy_Marks: &[&str] = &["zbnative", "zombiebuddy"];
@@ -36,7 +38,11 @@ const GL_Temp_Suffix: &str = ".GL_Temp";
 pub const GL_Reason_Configured: &str = "ZombieBuddy is already set up in ProjectZomboid64.json";
 pub const GL_Reason_Foreign: &str = "another copy of ZombieBuddy is in your game folder";
 pub const GL_Reason_Damaged: &str = "the launcher's addon files are missing or damaged, so reinstall the launcher";
-const GL_Reason_Blocked: &str = "Windows blocked the launcher from adding files to your game folder";
+const GL_Reason_Blocked: &str = if cfg!(windows) {
+    "Windows blocked the launcher from adding files to your game folder"
+} else {
+    "the launcher isn't allowed to add files to your game folder"
+};
 
 fn GL_Hash_Text(hasher: Sha256) -> String {
     hasher.finalize().iter().map(|b| format!("{b:02x}")).collect()
@@ -132,7 +138,7 @@ pub fn GL_Buddy_Arg(addons: &[&GL_Addon], config: Option<&Path>) -> String {
         .map(|a| format!("{}:{}", GL_Addon_Jar(a).display(), GL_Addon_Package(a)))
         .collect();
     parts.push(format!("patches_jar={}", jars.join(";")));
-    format!("-agentlib:zbNative={}", parts.join(","))
+    format!("{GL_Buddy_Load}={}", parts.join(","))
 }
 
 pub fn GL_Buddy_Prepare(

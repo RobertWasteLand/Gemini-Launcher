@@ -21,9 +21,11 @@ concurrency:
   cancel-in-progress: false
 
 jobs:
-  GL_Release:
+  GL_Windows:
     if: github.repository == 'RobertWasteLand/Gemini-Launcher'
     runs-on: windows-latest
+    outputs:
+      GL_Release_Id: ${{ steps.GL_Release_Upload.outputs.releaseId }}
     steps:
       - uses: actions/checkout@v7
 
@@ -43,17 +45,8 @@ jobs:
           fi
 
       - name: GL_Release_Version
-        shell: bash
-        run: |
-          node -e '
-          const fs = require("fs");
-          const path = "src-tauri/tauri.conf.json";
-          const conf = JSON.parse(fs.readFileSync(path, "utf8"));
-          const [major, minor] = conf.version.split(".");
-          conf.version = `${major}.${minor}.${process.env.GITHUB_RUN_NUMBER}`;
-          fs.writeFileSync(path, JSON.stringify(conf, null, 2) + "\n");
-          console.log(`Build ${conf.version}`);
-          '
+        id: GL_Release_Version
+        run: node .github/GL_Release_Version.mjs
 
       - uses: dtolnay/rust-toolchain@stable
 
@@ -74,18 +67,86 @@ jobs:
       - run: cargo test --manifest-path src-tauri/Cargo.toml
 
       - uses: tauri-apps/tauri-action@v1
+        id: GL_Release_Upload
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           TAURI_SIGNING_PRIVATE_KEY: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY }}
           TAURI_SIGNING_PRIVATE_KEY_PASSWORD: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY_PASSWORD }}
         with:
           tagName: v__VERSION__
-          releaseName: Gemini (build __VERSION__)
-          releaseBody: |
-            <!--
-            Update from: ${{ inputs.GL_Update_From }}
-            -->
+          releaseName: ${{ steps.GL_Release_Version.outputs.GL_Title }}
           releaseDraft: false
           prerelease: false
           updaterJsonPreferNsis: true
+          releaseBody: "Update from: ${{ inputs.GL_Update_From }}"
+          releaseAssetNamePattern: Gemini_Windows[ext]
           uploadUpdaterSignatures: false
+
+      - name: GL_Release_Page
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          GL_Release_Id: ${{ steps.GL_Release_Upload.outputs.releaseId }}
+        run: node .github/GL_Release_Page.mjs
+
+  GL_Linux:
+    needs: GL_Windows
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 22
+          cache: npm
+
+      - name: GL_Release_Version
+        id: GL_Release_Version
+        run: node .github/GL_Release_Version.mjs
+
+      - name: GL_Linux_Packages
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y libwebkit2gtk-4.1-dev librsvg2-dev libdbus-1-dev patchelf xdg-utils
+
+      - uses: dtolnay/rust-toolchain@stable
+
+      - uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: src-tauri
+
+      - run: npm ci
+
+      - uses: actions/setup-java@v6
+        with:
+          distribution: temurin
+          java-version: 21
+
+      - name: GL_Bundle
+        run: node GL_Java/GL_Bundle.mjs
+
+      - run: cargo test --manifest-path src-tauri/Cargo.toml
+
+      - run: npx tauri build
+        env:
+          TAURI_SIGNING_PRIVATE_KEY: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY }}
+          TAURI_SIGNING_PRIVATE_KEY_PASSWORD: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY_PASSWORD }}
+
+      - name: GL_Release_Linux
+        env:
+          GL_Tag: ${{ steps.GL_Release_Version.outputs.GL_Tag }}
+          GL_Update_From: ${{ inputs.GL_Update_From }}
+        run: node .github/GL_Release_Linux.mjs
+
+      - name: GL_Release_Upload
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          GL_Tag: ${{ steps.GL_Release_Version.outputs.GL_Tag }}
+        run: |
+          gh release upload "$GL_Tag" Gemini_Linux.AppImage --clobber
+          gh release upload "$GL_Tag" latest_linux.json --clobber
+
+      - name: GL_Release_Page
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          GL_Release_Id: ${{ needs.GL_Windows.outputs.GL_Release_Id }}
+        run: node .github/GL_Release_Page.mjs

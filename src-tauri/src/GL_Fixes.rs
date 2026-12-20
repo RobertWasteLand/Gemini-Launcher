@@ -106,12 +106,12 @@ fn GL_Fixes_Rel(name: &str) -> String {
 }
 
 pub fn GL_Fixes_Arg(variant: GL_Fixes_Variant) -> String {
-    format!(
-        "-agentpath:{}={}=modules={GL_Fixes_Core},{}",
-        GL_Fixes_Rel(GL_Fixes_Loader),
-        GL_Fixes_Rel(GL_Fixes_Agent),
-        GL_Fixes_Module(variant)
-    )
+    let load = if cfg!(windows) {
+        format!("-agentpath:{}=", GL_Fixes_Rel(GL_Fixes_Loader))
+    } else {
+        "-javaagent:".to_owned()
+    };
+    format!("{load}{}=modules={GL_Fixes_Core},{}", GL_Fixes_Rel(GL_Fixes_Agent), GL_Fixes_Module(variant))
 }
 
 pub fn GL_Fixes_Foreign(json: &str) -> bool {
@@ -186,14 +186,16 @@ pub fn GL_Fixes_State(package: &GL_Fixes_Package, variant: GL_Fixes_Variant) -> 
     if modules.len() != wanted.len() {
         return Err(format!("the download lacks the module {}", GL_Fixes_Module(variant)));
     }
-    let state = json!({
+    let mut state = json!({
         "schemaVersion": GL_Fixes_Schema,
         "jarSha256": manifest["jarSha256"].as_str().unwrap_or_default().to_ascii_lowercase(),
         "packageVersion": manifest["packageVersion"].as_str().unwrap_or_default(),
         "agent": { "path": GL_Fixes_Rel(GL_Fixes_Agent), "sha256": GL_Hash_Bytes(&package.jar) },
-        "loader": { "path": GL_Fixes_Rel(GL_Fixes_Loader), "sha256": GL_Hash_Bytes(&package.loader) },
         "modules": modules,
     });
+    if cfg!(windows) {
+        state["loader"] = json!({ "path": GL_Fixes_Rel(GL_Fixes_Loader), "sha256": GL_Hash_Bytes(&package.loader) });
+    }
     serde_json::to_string_pretty(&state).map_err(|e| e.to_string())
 }
 
@@ -208,11 +210,11 @@ pub fn GL_Fixes_Place(
     if folder.join(GL_Fixes_Journal).exists() {
         return Err(GL_Reason_Fixes_Journal.to_owned());
     }
-    let files: [(&str, &[u8]); 3] = [
-        (GL_Fixes_Agent, &package.jar),
-        (GL_Fixes_Loader, &package.loader),
-        (GL_Fixes_State_File, state.as_bytes()),
-    ];
+    let mut files: Vec<(&str, &[u8])> = vec![(GL_Fixes_Agent, &package.jar)];
+    if cfg!(windows) {
+        files.push((GL_Fixes_Loader, &package.loader));
+    }
+    files.push((GL_Fixes_State_File, state.as_bytes()));
     let mut record = installed.clone();
     let mut writes: Vec<(PathBuf, &[u8])> = Vec::new();
     for (name, bytes) in files {

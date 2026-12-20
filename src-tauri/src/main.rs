@@ -7,6 +7,8 @@ mod GL_Config;
 mod GL_Features;
 mod GL_Fixes;
 mod GL_Launch;
+#[cfg(any(not(windows), test))]
+mod GL_Linux;
 mod GL_Memory;
 mod GL_Options;
 mod GL_Patcher;
@@ -31,11 +33,12 @@ use tauri_plugin_dialog::DialogExt;
 use tauri_plugin_updater::Update;
 
 use crate::GL_Config::GL_Settings;
-use crate::GL_Options::{GL_Option_Kind, GL_Options};
+use crate::GL_Options::GL_Option_Kind;
 
 const GL_Cleanup_Flag: &str = "--GL_Cleanup";
 static GL_Cfg_Lock: Mutex<()> = Mutex::new(());
 const GL_Window_Main: &str = "GL_Main";
+const GL_Text_Proton: &str = "Proton is on for Project Zomboid. Turn it off in Steam (Properties, Compatibility).";
 
 pub struct GL_State {
     settings_path: PathBuf,
@@ -89,6 +92,7 @@ struct GL_Feature_View {
 struct GL_Status {
     steam_found: bool,
     game_dir: Option<String>,
+    game_note: Option<&'static str>,
     game_running: bool,
     busy: bool,
     updating: bool,
@@ -117,16 +121,19 @@ fn GL_Status_Build(app: &AppHandle) -> GL_Status {
     let state = app.state::<GL_State>();
     let s = GL_Settings_Snapshot(&state);
     let total = state.memory_total;
+    let steam = GL_Steam::GL_Steam_Find();
+    let game = GL_Game_Dir(&s);
+    let proton = game.is_none() && steam.as_deref().is_some_and(GL_Steam::GL_Game_Proton);
     GL_Status {
-        steam_found: GL_Steam::GL_Steam_Find().is_some(),
-        game_dir: GL_Game_Dir(&s).map(|p| p.display().to_string()),
+        steam_found: steam.is_some(),
+        game_dir: game.map(|p| p.display().to_string()),
+        game_note: proton.then_some(GL_Text_Proton),
         game_running: state.child_running.load(Ordering::SeqCst) || GL_Process::GL_Game_Running(),
         busy: state.busy.load(Ordering::SeqCst),
         updating: state.updating.load(Ordering::SeqCst),
         update_text: state.update_text.lock().ok().and_then(|t| t.clone()),
         update_from: GL_Update::GL_Update_Offer_From(app),
-        options: GL_Options
-            .iter()
+        options: GL_Options::GL_Options_Here()
             .map(|o| GL_Option_View {
                 id: o.id,
                 label: o.label,
@@ -262,10 +269,8 @@ async fn GL_Game_Locate(app: AppHandle) -> Result<GL_Status, String> {
         .set_title("Select your Project Zomboid folder")
         .blocking_pick_folder();
     if let Some(picked) = picked {
-        let dir = picked.into_path().map_err(|e| e.to_string())?;
-        if !GL_Steam::GL_Game_Check(&dir) {
-            return Err(format!("{} isn't in that folder.", GL_Steam::GL_Game_Exe));
-        }
+        let picked = picked.into_path().map_err(|e| e.to_string())?;
+        let dir = GL_Steam::GL_Game_Pick(&picked).ok_or_else(|| format!("{} isn't in that folder.", GL_Steam::GL_Game_Exe))?;
         GL_Settings_Change(&app, |s| s.game_dir = Some(dir))?;
     }
     Ok(GL_Status_Build(&app))
@@ -317,6 +322,12 @@ fn main() {
     if std::env::args().skip(1).any(|a| a == GL_Cleanup_Flag) {
         GL_Cleanup_Run();
         return;
+    }
+    #[cfg(not(windows))]
+    for name in GL_Linux::GL_Linux_Webview {
+        if std::env::var_os(name).is_none() {
+            std::env::set_var(name, "1");
+        }
     }
     tauri::Builder::default()
         .plugin(tauri_plugin_single_instance::init(|app, _, _| {
