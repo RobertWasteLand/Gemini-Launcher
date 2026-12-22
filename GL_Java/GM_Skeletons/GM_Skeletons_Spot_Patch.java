@@ -11,4 +11,9 @@ public final class GM_Skeletons_Spot_Patch {
     public static boolean GM_Enter(@Patch.This Object zombie, @Patch.Argument(0) Object seen) {
         return GM_Skeletons.GM_Busy(zombie, seen);
     }
+
+    @Patch.OnExit
+    public static void GM_Exit(@Patch.This Object zombie, @Patch.Argument(0) Object seen, @Patch.Argument(1) boolean told) {
+        GM_Skeletons.GM_Told(zombie, seen, told);
+    }
 }

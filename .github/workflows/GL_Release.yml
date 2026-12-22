@@ -86,6 +86,7 @@ jobs:
           uploadUpdaterSignatures: false
 
       - name: GL_Release_Page
+        continue-on-error: true
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           GL_Release_Id: ${{ steps.GL_Release_Upload.outputs.releaseId }}

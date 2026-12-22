@@ -7,12 +7,15 @@ import zombie.ZomboidFileSystem;
 import zombie.characters.IsoZombie;
 import zombie.core.skinnedmodel.visual.HumanVisual;
 import zombie.core.skinnedmodel.visual.ItemVisual;
+import zombie.iso.IsoMovingObject;
 import zombie.network.GameClient;
 
 public final class GM_Skeletons {
     static final String GM_Pack_Mod = "GM_Skeletons";
     static final String GM_Hair = "Bald";
     static final String GM_Beard = "";
+    static final String GM_Guard = "GM_Army_Guard";
+    static final long GM_Report_Ms = 200L;
     static final String[][] GM_Hooks = {
         {"zombie.characters.IsoZombie", "setSkeleton", "1"},
         {"zombie.characters.IsoZombie", "DoZombieInventory", "1"},
@@ -35,6 +38,9 @@ public final class GM_Skeletons {
         {"zombie.inventory.types.HandWeapon", "setBloodLevel", "1"},
         {"zombie.core.skinnedmodel.visual.HumanVisual", "getHairModel", "0"},
         {"zombie.core.skinnedmodel.visual.HumanVisual", "getBeardModel", "0"},
+        {"zombie.ai.states.PathFindState", "execute", "1"},
+        {"zombie.ai.states.WalkTowardNetworkState", "execute", "1"},
+        {"zombie.network.packets.character.ZombieSynchronizationPacket", "parse", "2"},
     };
     private static volatile VarHandle GM_Flag;
     private static volatile boolean GM_On;
@@ -42,6 +48,9 @@ public final class GM_Skeletons {
     private static boolean GM_In_Swing;
     private static boolean GM_On_Bones;
     private static boolean GM_Landing;
+    private static IsoZombie GM_Facing;
+    private static float GM_Facing_X;
+    private static float GM_Facing_Y;
 
     private GM_Skeletons() {
     }
@@ -119,6 +128,20 @@ public final class GM_Skeletons {
         return z.getTarget() != null && z.getTarget() != seen && !(GameClient.client && z.isRemoteZombie());
     }
 
+    public static void GM_Told(Object zombie, Object seen, boolean told) {
+        if (!told || seen == null || !GM_Is(zombie)) {
+            return;
+        }
+        IsoZombie z = (IsoZombie) zombie;
+        IsoMovingObject target = z.getTarget();
+        if (target == seen && !(GameClient.client && z.isRemoteZombie())) {
+            z.timeSinceSeenFlesh = 0.0f;
+            z.lastTargetSeenX = (int) Math.floor(target.getX());
+            z.lastTargetSeenY = (int) Math.floor(target.getY());
+            z.lastTargetSeenZ = (int) Math.floor(target.getZ());
+        }
+    }
+
     public static boolean GM_Dying(Object zombie) {
         if (!GM_Is(zombie)) {
             return false;
@@ -146,6 +169,27 @@ public final class GM_Skeletons {
 
     public static boolean GM_Lands() {
         return GM_Landing;
+    }
+
+    public static void GM_Step(Object body) {
+        GM_Facing = GM_Is(body) && ((IsoZombie) body).getVariableBoolean(GM_Guard) ? (IsoZombie) body : null;
+        if (GM_Facing != null) {
+            GM_Facing_X = GM_Facing.getForwardDirectionX();
+            GM_Facing_Y = GM_Facing.getForwardDirectionY();
+        }
+    }
+
+    public static void GM_Stepped() {
+        if (GM_Facing != null && (GM_Facing_X != 0.0f || GM_Facing_Y != 0.0f)) {
+            GM_Facing.setForwardDirection(GM_Facing_X, GM_Facing_Y);
+        }
+        GM_Facing = null;
+    }
+
+    public static void GM_Report() {
+        if (GM_On) {
+            GameClient.instance.sendZombieTimer.setUpdatePeriod(GM_Report_Ms);
+        }
     }
 
     private static boolean GM_Has(String name, String method, int count) {

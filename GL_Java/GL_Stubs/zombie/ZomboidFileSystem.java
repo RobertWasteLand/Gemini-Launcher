@@ -1,9 +1,11 @@
 package zombie;
 
 import java.util.List;
+import java.util.Map;
 
 public final class ZomboidFileSystem {
     public static final ZomboidFileSystem instance = null;
+    public final Map<String, String> activeFileMap = null;
 
     public String getCacheDir() {
         return null;

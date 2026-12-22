@@ -15,8 +15,8 @@ public final class GM_Races_Lua {
         }
     }
 
-    @LuaMethod(name = "GM_Race_Version", global = true)
-    public Object GM_Race_Version() {
-        return GM_Races.GM_Is_Off() ? null : Double.valueOf(GM_Races.GM_Version);
+    @LuaMethod(name = "GM_Skin_Share", global = true)
+    public void GM_Skin_Share(String skin, String picture) {
+        GM_Races.GM_Skin_Share(skin, picture);
     }
 }

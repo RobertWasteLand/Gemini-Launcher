@@ -6,8 +6,10 @@ import java.lang.reflect.Field;
 import java.lang.reflect.Method;
 import java.util.HashSet;
 import java.util.LinkedHashMap;
+import java.util.Locale;
 import java.util.Map;
 import java.util.Set;
+import zombie.ZomboidFileSystem;
 import zombie.characters.IsoGameCharacter;
 import zombie.core.skinnedmodel.advancedanimation.AnimatedModel;
 import zombie.core.skinnedmodel.animation.AnimationPlayer;
@@ -20,7 +22,6 @@ import zombie.iso.objects.ShadowParams;
 
 public final class GM_Races {
     static final boolean GM_Dev = Boolean.getBoolean("GL_Dev");
-    static final double GM_Version = 2;
     static final String GM_Skin_Root = "GM_Races/";
     static final String[] GM_Skeleton_Skins = {"SkeletonBurned", "Skeleton", "SkeletonMuscle"};
     static final String[][] GM_Hooks = {
@@ -146,6 +147,18 @@ public final class GM_Races {
         }
         GM_Races_Shape.GM_Clear();
         return true;
+    }
+
+    static void GM_Skin_Share(String skin, String picture) {
+        ZomboidFileSystem files = ZomboidFileSystem.instance;
+        String file = files.getString(GM_Skin_File(picture));
+        synchronized (files) {
+            files.activeFileMap.put(GM_Skin_File(skin).toLowerCase(Locale.ENGLISH), file);
+        }
+    }
+
+    private static String GM_Skin_File(String skin) {
+        return "media/textures/Body/" + skin + ".png";
     }
 
     static GM_Races_Race GM_Race_Of_Instance(Object instance) {

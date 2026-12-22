@@ -2,6 +2,10 @@ package zombie.characters;
 
 public final class IsoZombie extends zombie.iso.IsoMovingObject {
     public int bloodSplatAmount;
+    public float timeSinceSeenFlesh;
+    public int lastTargetSeenX;
+    public int lastTargetSeenY;
+    public int lastTargetSeenZ;
 
     public zombie.core.skinnedmodel.visual.HumanVisual getHumanVisual() {
         return null;
@@ -27,6 +31,21 @@ public final class IsoZombie extends zombie.iso.IsoMovingObject {
 
     public boolean isSkeleton() {
         return false;
+    }
+
+    public boolean getVariableBoolean(String key) {
+        return false;
+    }
+
+    public float getForwardDirectionX() {
+        return 0.0f;
+    }
+
+    public float getForwardDirectionY() {
+        return 0.0f;
+    }
+
+    public void setForwardDirection(float x, float y) {
     }
 
     public void resetModel() {
